@@ -1,0 +1,26 @@
+# ACTIVE-PLAN — 當前開發任務計畫與交接狀態看板
+
+> **使用說明**：下游專案請將本檔複製為 `docs/custom/context/ACTIVE-PLAN.md` 維護。每次開新對話執行 `/pre-dev-check` 時自動讀取，收工或切換對話前執行 `/handoff` 更新本檔並隨 Git 提交。
+
+---
+
+## 1. 當前目標（Current Objective）
+- **任務名稱**：（例如：實作活動報名與名額扣減 API）
+- **對應規格**：`docs/custom/02-business-rules.md`、`docs/custom/03-api-contracts.md`
+- **預計異動檔案**：
+  - `src/00_types/03_AppTypes.ts`
+  - `src/30_app/20_AppActions.ts`
+  - `tests/unit/custom/sample-actions.test.js`
+
+---
+
+## 2. 進度清單（Checklist）
+- [x] 確認資料結構與錯誤碼（`01-data-schema.md` / `02-business-rules.md`）
+- [x] 完成 `03_AppTypes.ts` 型別定義
+- [ ] 實作 `appUpsertSampleAction_()` 與 `onAfterWrite_` 視圖投影
+- [ ] 補齊 `tests/unit/custom/` 驗收測試並通過 `npm run lint:gas && npm run typecheck && npm run test:unit`
+
+---
+
+## 3. 待決事項與交接備註（Handoff Notes）
+- 目前無阻塞點；下一個 Session 請直接從實作 `20_AppActions.ts` 開始。

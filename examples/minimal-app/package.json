@@ -1,0 +1,23 @@
+{
+  "name": "gas-minimal-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal downstream business app powered by gas-core",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "gas-core-build --entry=src/index.ts --outDir=dist",
+    "check": "npm run typecheck && npm run build",
+    "push": "npm run check && clasp push -f",
+    "ops:demo": "gas-core-demo",
+    "ops:decrypt": "gas-core-decrypt"
+  },
+  "dependencies": {
+    "gas-core": "git+https://github.com/hauhchen/gas-core.git#v1.0.0"
+  },
+  "devDependencies": {
+    "@google/clasp": "^2.4.2",
+    "@types/google-apps-script": "^1.0.95",
+    "typescript": "^5.7.2"
+  }
+}

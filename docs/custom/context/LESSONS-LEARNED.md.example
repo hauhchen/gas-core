@@ -1,0 +1,10 @@
+# LESSONS-LEARNED — 專案踩坑與架構決策備忘錄
+
+> **使用說明**：下游專案請將本檔複製為 `docs/custom/context/LESSONS-LEARNED.md` 維護。
+> **精煉原則**：每條紀錄嚴格控制在 **3 行以內（現象 / 根因 / 解法）**，避免檔案無限膨脹稀釋 AI 注意力。
+
+---
+
+## 1. GAS 執行環境與 API 避坑
+- **[範例] `CacheService` 單鍵 100KB 上限**：公開商品列表超過 50KB 時 `baseReadJson_` 會自動略過快取改讀 Drive；若列表持續成長，應在 `onAfterWrite_` 拆分為 `public-catalog-page-1.json` 分頁視圖。
+- **[範例] 多語系欄位投影**：SSOT 主檔統一存 `title` 與 `title--en`，切勿在 `onAfterWrite_` 提前把多語系壓平，應保留 `--en` 後綴讓 `coreProjectLang_` 依請求 `lang` 動態展開。

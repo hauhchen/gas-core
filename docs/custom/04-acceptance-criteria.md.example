@@ -1,0 +1,7 @@
+# 04 — 本專案功能驗收標準（Acceptance Criteria）
+
+> **使用說明**：下游專案請將本檔複製為 `docs/custom/04-acceptance-criteria.md` 維護。每個驗收條目皆須在 `tests/unit/custom/*.test.js` 有對應的自動化測試案例。
+
+- **AC-AUTH-01（訪客隔離）**：`Given` 未登入訪客（`GUEST`），`When` 呼叫 `view.public` 讀取 `public-catalog.json`，`Then` 回傳 `ok: true` 且不包含 `ownerEmail` 敏感欄位。
+- **AC-BIZ-01（正常寫入與視圖投影）**：`Given` 已完成 2FA 綁定的 `EDITOR`，`When` 呼叫 `app.sample.upsert`，`Then` 主檔寫入成功且 `public/public-catalog.json` 自動同步更新。
+- **AC-OPS-01（唯讀維護模式）**：`Given` `OWNER` 開啟 `READ_ONLY_MODE`，`When` 呼叫寫入 API，`Then` 回傳 `ERR_CORE_READ_ONLY_MODE`。

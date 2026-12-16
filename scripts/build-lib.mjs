@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+/**
+ * gas-core ESM 套件建置腳本（npm run build:lib / prepare）
+ * 產出 dist/lib/*.mjs 與完整 TypeScript .d.ts 型別宣告
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { build as esbuild } from 'esbuild';
+
+const rootDir = process.cwd();
+const outRoot = path.resolve(rootDir, 'dist/lib');
+
+fs.rmSync(outRoot, { recursive: true, force: true });
+fs.mkdirSync(outRoot, { recursive: true });
+
+// 1. 建置純 GAS 執行期 ESM 入口（零外部依賴）
+const runtimeEntries = [
+  { entry: 'src/index.ts', outfile: 'dist/lib/index.mjs' },
+  { entry: 'src/base/index.ts', outfile: 'dist/lib/base/index.mjs' },
+  { entry: 'src/core/index.ts', outfile: 'dist/lib/core/index.mjs' },
+  { entry: 'src/types/index.ts', outfile: 'dist/lib/types/index.mjs' },
+];
+
+for (const item of runtimeEntries) {
+  await esbuild({
+    entryPoints: [path.resolve(rootDir, item.entry)],
+    outfile: path.resolve(rootDir, item.outfile),
+    bundle: true,
+    format: 'esm',
+    target: 'es2020',
+    charset: 'utf8',
+    minify: false,
+  });
+}
+
+// 2. 建置 Node 建置期工具（gas-core/build 與 gas-core-build CLI）
+await esbuild({
+  entryPoints: [path.resolve(rootDir, 'src/build/index.ts')],
+  outfile: path.resolve(rootDir, 'dist/lib/build/index.mjs'),
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node18',
+  external: ['esbuild', 'esbuild-gas-plugin'],
+  charset: 'utf8',
+  minify: false,
+});
+
+await esbuild({
+  entryPoints: [path.resolve(rootDir, 'src/build/cli.ts')],
+  outfile: path.resolve(rootDir, 'dist/lib/build/cli.mjs'),
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node18',
+  external: ['esbuild', 'esbuild-gas-plugin'],
+  banner: { js: '#!/usr/bin/env node' },
+  charset: 'utf8',
+  minify: false,
+});
+
+// 3. 呼叫 TypeScript 編譯器輸出完整 .d.ts 型別宣告
+const tscBin = path.resolve(rootDir, 'node_modules/typescript/bin/tsc');
+const tscRes = spawnSync(process.execPath, [tscBin, '-p', 'tsconfig.build.json'], {
+  stdio: 'inherit',
+});
+if (tscRes.status !== 0) {
+  process.exit(tscRes.status || 1);
+}
+
+console.log('✅ [build:lib] 已成功產出 ESM 套件 (dist/lib/*.mjs) 與完整 TypeScript 型別宣告 (.d.ts)！');

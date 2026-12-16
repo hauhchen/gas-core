@@ -1,0 +1,113 @@
+# gas-core
+
+**AI-first, zero-runtime-dependency ESM headless backend core & governance engine for Google Apps Script (TypeScript) + Google Drive.**
+
+> [English](#english) | [繁體中文](#繁體中文)
+
+---
+
+<a id="english"></a>
+
+## English
+
+### Project Status
+- **`v1.0.0` Ready**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (20 pure primitive modules), Tier 2 `src/core/` (15 governance modules, 28 declarative actions, `Zero-GAS-IO-in-Core`), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` downstream starter, and **45 Vitest tests** all verified via `npm run check`.
+
+### Core Architecture & Highlights
+
+`gas-core` is designed for **zero fixed server cost, 100% client-owned Google Drive data sovereignty, and enterprise-grade governance**, structured as a standalone ESM core package for independent downstream business repositories:
+
+- **Zero Runtime Dependencies**: Core runtime (`types/`, `base/`, `core/`) is 100% self-contained TypeScript with zero third-party runtime packages—fast GAS V8 cold starts and full transparency for AI code review.
+- **Tier 1 Foundation (`src/base/`) — Pure Primitives (Strict DAG, Zero Orchestration)**:
+  - Google Drive 4-zone storage (`public` / `member` / `data` / `_vault`) via declarative `BASE_ZONE_POLICIES`, 50KB public cache with jitter & negative cache, optimistic locking, 30-day soft-delete trash, and 5-version pre-write snapshots with auto-decryption.
+  - Native crypto vault (`GAS-HMAC-CTR-SHA256` + Encrypt-then-MAC + `kid` key rotation), 100% compatible with the zero-dependency offline CLI `scripts/decrypt-backup.js`.
+  - Two-stage **WAL Audit Log**: hot writes append to 64KB rolling chunks under `_vault/_audit-pending/` (zero `SpreadsheetApp` cold start, overflow fallback on lock contention); off-peak compaction flushes batches via single `setValues()` into yearly Google Sheets (`_vault/audit-log-YYYY`) with monthly tabs and formula-injection sanitization.
+  - 90-second exclusive edit locks, Fail-Closed Google GIS `id_token` verification, tiered 2FA device binding (6-digit Email OTP for `EDITOR`, 12-char offline recovery code for `ADMIN`/`OWNER`), structured redacting runtime logger, unified rate limiter, 90-day daily metrics buffer, read-only Sheet table reader, and idempotent trigger primitives.
+- **Tier 2 Governance Engine (`src/core/`) — `Zero-GAS-IO-in-Core`**:
+  - **Facade + Factory**: `createGasApp(config)` (multi-instance safe) and `exposeGasEntrypoints(app)` for GAS's 5 top-level entrypoints.
+  - **6-Step Middleware Pipeline**: `resolveAction` (`GET` allowlist) → `auth` → `device2fa` (`bypassDevice2fa` deadlock guard) → `guard` (RBAC & `readOnlyMode`) → `metrics` → custom middlewares → handler.
+  - **28 Declarative Built-In Actions** across 11 reserved namespaces (`system.*`, `auth.*`, `authz.*`, `view.*`, `ssot.*`, `lock.*`, `audit.*`, `history.*`, `sheet.*`, `export.*`, `analytics.*`).
+  - **Template Method SSOT Writes** (`coreMutateSsot`), two-stage idempotent Google Sheets sync, strategy-based masked CSV/JSON export, and `scheduler.ts` orchestrating daily/weekly maintenance with downstream `onDailyMaintenance` / `onWeeklyBackup` hooks.
+- **Two-Layer AI Code Review System**:
+  - Deterministic Gate (`npm run check`) enforces unidirectional dependencies, no Node built-ins in runtime, `Zero-GAS-IO-in-Core`, AI-First naming, and 4-tag `@invariants` module headers.
+  - Semantic AI Review ([gas-code-review](.agent/skills/gas-code-review/SKILL.md) / `/code-review`) focuses on security, concurrency, GAS quotas, compatibility, and test coverage.
+
+### Downstream Usage (Git Dependency + ESM)
+
+Install directly via Git tag (`prepare` automatically builds `dist/lib/*.mjs` + `.d.ts`):
+
+```json
+{
+  "dependencies": {
+    "gas-core": "git+https://github.com/hauhchen/gas-core.git#v1.0.0"
+  }
+}
+```
+
+```ts
+import { createGasApp, exposeGasEntrypoints } from 'gas-core';
+import { appActions } from './actions';
+import { appHooks } from './hooks';
+
+const app = createGasApp({
+  actions: appActions,
+  hooks: appHooks,
+});
+
+exposeGasEntrypoints(app);
+```
+
+### Local Verification
+
+```bash
+npm install
+npm run check   # lint:gas → typecheck (strict) → test:unit (Vitest) → build:lib → build:gas
+```
+
+---
+
+<a id="繁體中文"></a>
+
+## 繁體中文
+
+### 專案現況
+- **`v1.0.0` 正式就緒**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（20 支純原語模組）、Tier 2 `src/core/`（15 支治理模組、28 個宣告式內建 Action、`Zero-GAS-IO-in-Core`）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 下游範例，以及 **45 個 Vitest 測試案例**已全部通過 `npm run check` 驗證。
+
+### 核心架構與特色
+
+`gas-core` 專為**零固定主機費、資料主權 100% 留存客戶 Google Drive、且需要完整權限與稽核治理**的系統打造，設計為可供多個獨立下游業務倉庫透過標準 ESM `import` 複用的核心套件：
+
+- **執行期零第三方依賴（Zero Runtime Dependencies）**：`types/`、`base/`、`core/` 100% 以精簡可控 TypeScript 自寫，確保 GAS V8 冷啟動最快、bundle 最小且 AI Code Review 全透明零黑盒。
+- **Tier 1 基礎底座（`src/base/`）— 純原語積木（嚴格無環 DAG、零排程編排）**：
+  - Drive 四分法儲存（`public` / `member` / `data` / `_vault`）搭配宣告式策略表 `BASE_ZONE_POLICIES`、50KB 公開快取（抖動 TTL ＋ 60s 負快取）、樂觀鎖、30 天軟刪除垃圾桶與 5 份寫前快照（支援自動解密與防跨檔還原）。
+  - GAS 原生密碼學保險箱（`GAS-HMAC-CTR-SHA256` ＋ Encrypt-then-MAC ＋ `kid` 金鑰輪換），100% 互通本機零依賴解密工具 `scripts/decrypt-backup.js`。
+  - **雙階段 WAL 稽核日誌**：熱路徑寫入 `_vault/_audit-pending/` 64KB 輪轉小檔（零 `SpreadsheetApp` 冷啟動，鎖忙自動降級獨立微檔）；冷路徑由排程以單次 `setValues()` 批次歸檔至按年 Google Sheet（`_vault/audit-log-YYYY`）之按月分頁，並內建防公式注入消毒與冷熱合併查詢。
+  - 90 秒編輯排他鎖、Fail-Closed Google GIS `id_token` 驗證、分級 2FA 設備綁定（`EDITOR` 6 碼 Email OTP、`ADMIN`/`OWNER` 12 碼離線救援碼）、防洩密結構化運行日誌（`logger.ts`）、共用時間桶速率限制器（`rate-limit.ts`）、90 天指標緩衝（`metrics.ts`）、試算表唯讀轉表（`sheet-io.ts`）與冪等觸發器原語（`trigger-ops.ts`）。
+- **Tier 2 核心治理引擎（`src/core/`）— `Zero-GAS-IO-in-Core`**：
+  - **Facade + Factory**：`createGasApp(config)`（多實例零單例污染）與 `exposeGasEntrypoints(app)` 掛載 GAS 5 大頂層入口。
+  - **6 步安全 Middleware Pipeline**：`resolveAction`（`GET` 白名單）→ `auth` → `device2fa`（`bypassDevice2fa` 防死鎖）→ `guard`（RBAC 與 `readOnlyMode`）→ `metrics` → 下游自訂 middlewares → handler。
+  - **28 個宣告式內建治理 Action**（受 11 個核心保留命名空間保護，防止下游誤覆寫）。
+  - **Template Method SSOT 寫入交易**（`coreMutateSsot`）、Google Sheets 兩段式冪等匯入、Strategy 脫敏 CSV/JSON 匯出，以及統一排程編排器（`scheduler.ts` ＋ 下游 `onDailyMaintenance` / `onWeeklyBackup` 鉤子）。
+- **雙層 AI 自動化 Code Review 體系**：
+  - 第一層確定性閘門（`npm run check`）自動攔截單向依賴違規、Node 內建模組、`Zero-GAS-IO-in-Core`、AI-First 命名違規與 4 欄 `@invariants` 契約標頭缺漏。
+  - 第二層語意審查（[gas-code-review](.agent/skills/gas-code-review/SKILL.md) / `/code-review`）聚焦安全權限、併發鎖、GAS 配額、外部相容性與測試覆蓋。
+
+### 知識庫與本機驗證
+
+- **文件總索引**：[docs/00-INDEX.md](docs/00-INDEX.md)
+- **Tier 1 / Tier 2 設計邏輯**：[02-base-design.md](docs/specs/02-base-design.md) ｜ [03-core-design.md](docs/specs/03-core-design.md)
+- **下游接入指南（規劃規格）**：[06-downstream-integration.md](docs/guides/06-downstream-integration.md)
+- **AI-First 命名規範**：[.agent/rules/naming-conventions.md](.agent/rules/naming-conventions.md)
+- **本機品質閘門與離線工具**：
+  ```bash
+  npm install
+  npm run check      # lint:gas → typecheck → test:unit → build:lib → build:gas
+  npm run ops:demo   # 本機無網離線展示伺服器
+  npm run ops:decrypt -- --in=./backup --key=<BASE64_KEY>
+  ```
+
+---
+
+## License
+
+[MIT](./LICENSE) © 2026 hauhchen

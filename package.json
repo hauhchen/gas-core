@@ -1,0 +1,79 @@
+{
+  "name": "gas-core",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "AI-First, zero-runtime-dependency ESM headless backend core & governance engine for Google Apps Script (TypeScript) + Google Drive",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hauhchen/gas-core.git"
+  },
+  "types": "./dist/lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/lib/index.d.ts",
+      "import": "./dist/lib/index.mjs"
+    },
+    "./base": {
+      "types": "./dist/lib/base/index.d.ts",
+      "import": "./dist/lib/base/index.mjs"
+    },
+    "./core": {
+      "types": "./dist/lib/core/index.d.ts",
+      "import": "./dist/lib/core/index.mjs"
+    },
+    "./types": {
+      "types": "./dist/lib/types/index.d.ts",
+      "import": "./dist/lib/types/index.mjs"
+    },
+    "./build": {
+      "types": "./dist/lib/build/index.d.ts",
+      "import": "./dist/lib/build/index.mjs"
+    }
+  },
+  "bin": {
+    "gas-core-build": "./dist/lib/build/cli.mjs",
+    "gas-core-decrypt": "./scripts/decrypt-backup.js",
+    "gas-core-demo": "./scripts/local-demo-server.js"
+  },
+  "files": [
+    "dist/lib",
+    "scripts/decrypt-backup.js",
+    "scripts/local-demo-server.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "clasp:login": "clasp login",
+    "clasp:create": "clasp create --type webapp --title \"gas-core\" --rootDir dist/gas",
+    "lint:gas": "node .agent/skills/gas-v8-guard/scripts/audit-gas-rules.js",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:unit",
+    "test:unit": "vitest run",
+    "build:lib": "node scripts/build-lib.mjs",
+    "build:gas": "node dist/lib/build/cli.mjs --entry=src/standalone.ts --outDir=dist/gas",
+    "build": "npm run build:lib && npm run build:gas",
+    "prepare": "npm run build:lib",
+    "check": "npm run lint:gas && npm run typecheck && npm run test:unit && npm run build:lib && npm run build:gas",
+    "push": "npm run check && clasp push -f",
+    "deploy": "npm run push && clasp deploy --description \"deploy gas-core\"",
+    "pull": "clasp pull",
+    "open": "clasp open",
+    "logs": "clasp logs",
+    "ops:decrypt": "node scripts/decrypt-backup.js",
+    "ops:demo": "node scripts/local-demo-server.js"
+  },
+  "dependencies": {
+    "esbuild": "^0.25.0",
+    "esbuild-gas-plugin": "^0.8.0"
+  },
+  "devDependencies": {
+    "@google/clasp": "^2.4.2",
+    "@types/google-apps-script": "^1.0.95",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.2",
+    "vitest": "^3.2.7"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

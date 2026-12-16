@@ -1,0 +1,7 @@
+# 02 — 本專案商業規則與狀態機流轉（Business Rules）
+
+> **使用說明**：下游專案請將本檔複製為 `docs/custom/02-business-rules.md` 維護（保留 `.example` 範本）。
+
+- `DRAFT` → `OPEN`：僅 `EDITOR` 以上可發布，且 `quota` 必須大於 `0`。
+- `OPEN` → `CLOSED`：名額額滿或活動截止時切換為 `CLOSED`。
+- `CLOSED` → `DRAFT`：**禁止逆向退回草稿**（違反時於 `onBeforeValidate_` 拋出 `ERR_APP_INVALID_STATE_TRANSITION`）。

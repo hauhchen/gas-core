@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.clasp.json
+.env
+*.local
+decrypted-out/
+.DS_Store
+Thumbs.db

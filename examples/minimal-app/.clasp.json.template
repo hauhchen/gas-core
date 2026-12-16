@@ -1,0 +1,4 @@
+{
+  "scriptId": "YOUR_DOWNSTREAM_GAS_SCRIPT_ID",
+  "rootDir": "dist"
+}

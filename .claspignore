@@ -1,0 +1,5 @@
+**/**
+!dist/gas/**
+!dist/gas/*.js
+!dist/gas/*.html
+!dist/gas/appsscript.json

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * gas-core 雲端 GAS Web App 實機煙霧測試（零第三方依賴，Node 18+ 原生 fetch）
  *

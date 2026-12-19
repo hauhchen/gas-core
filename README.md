@@ -11,13 +11,13 @@
 ## English
 
 ### Project Status
-- **`v1.0.0` Ready**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (20 pure primitive modules), Tier 2 `src/core/` (15 governance modules, 28 declarative actions, `Zero-GAS-IO-in-Core`), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` downstream starter, and **45 Vitest tests** all verified via `npm run check`.
+- **Production-Hardened ESM Core (`v1.0.0` + Unreleased hardening)**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (20 pure primitive modules + barrel `index.ts`), Tier 2 `src/core/` (14 governance modules + barrel `index.ts`, 28 declarative actions, `Zero-GAS-IO-in-Core`), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` downstream starter & templates, zero-dependency live E2E smoke test (`npm run test:e2e`), and **56 Vitest tests (17 suites)** verified via the 6-stage `npm run check` gate.
 
 ### Core Architecture & Highlights
 
 `gas-core` is designed for **zero fixed server cost, 100% client-owned Google Drive data sovereignty, and enterprise-grade governance**, structured as a standalone ESM core package for independent downstream business repositories:
 
-- **Zero Runtime Dependencies**: Core runtime (`types/`, `base/`, `core/`) is 100% self-contained TypeScript with zero third-party runtime packages—fast GAS V8 cold starts and full transparency for AI code review.
+- **Zero GAS Runtime Dependencies**: Core GAS runtime layers (`types/`, `base/`, `core/`) are 100% self-contained TypeScript with zero third-party runtime packages—fast GAS V8 cold starts and full transparency for AI code review. (`package.json` `dependencies` only holds build-time `esbuild` + `esbuild-gas-plugin` for the Node CLI `gas-core/build`.)
 - **Tier 1 Foundation (`src/base/`) — Pure Primitives (Strict DAG, Zero Orchestration)**:
   - Google Drive 4-zone storage (`public` / `member` / `data` / `_vault`) via declarative `BASE_ZONE_POLICIES`, 50KB public cache with jitter & negative cache, optimistic locking, 30-day soft-delete trash, and 5-version pre-write snapshots with auto-decryption.
   - Native crypto vault (`GAS-HMAC-CTR-SHA256` + Encrypt-then-MAC + `kid` key rotation), 100% compatible with the zero-dependency offline CLI `scripts/decrypt-backup.js`.
@@ -29,8 +29,12 @@
   - **28 Declarative Built-In Actions** across 11 reserved namespaces (`system.*`, `auth.*`, `authz.*`, `view.*`, `ssot.*`, `lock.*`, `audit.*`, `history.*`, `sheet.*`, `export.*`, `analytics.*`).
   - **Template Method SSOT Writes** (`coreMutateSsot`), two-stage idempotent Google Sheets sync, strategy-based masked CSV/JSON export, and `scheduler.ts` orchestrating daily/weekly maintenance with downstream `onDailyMaintenance` / `onWeeklyBackup` hooks.
 - **Two-Layer AI Code Review System**:
-  - Deterministic Gate (`npm run check`) enforces unidirectional dependencies, no Node built-ins in runtime, `Zero-GAS-IO-in-Core`, AI-First naming, and 4-tag `@invariants` module headers.
+  - Deterministic Gate (`npm run check`, 6 stages) enforces unidirectional dependencies, no Node built-ins or Web-only APIs/async in GAS runtime, `Zero-GAS-IO-in-Core`, AI-First naming & 4-tag `@invariants` module headers, and automated doc/spec sync (`lint:docs`).
   - Semantic AI Review ([gas-code-review](.agents/skills/gas-code-review/SKILL.md) / `/gas-code-review`) focuses on security, concurrency, GAS quotas, compatibility, and test coverage.
+
+### Scope & GAS Platform Boundaries
+
+Best suited for **internal SMB tools, associations, lightweight e-commerce / knowledge hubs, and low-to-medium write-concurrency admin apps**. Not suitable for high-concurrency public APIs, sub-second realtime collaboration, or multi-GB binary workloads—Google Apps Script daily runtime, 6-minute execution cap, 21,600s `CacheService` TTL, 9KB `PropertiesService` value limit, and Drive API quotas still apply (see [docs/guides/01-use-cases.md](docs/guides/01-use-cases.md)).
 
 ### Downstream Usage (Git Dependency + ESM)
 
@@ -61,7 +65,8 @@ exposeGasEntrypoints(app);
 
 ```bash
 npm install
-npm run check   # lint:gas → typecheck (strict) → test:unit (Vitest) → build:lib → build:gas
+npm run check                                   # lint:gas → lint:docs → typecheck → test:unit → build:lib → build:gas
+npm run test:e2e -- --url=<GAS_WEB_APP_URL>     # zero-dependency live GAS Web App smoke test
 ```
 
 ---
@@ -71,13 +76,13 @@ npm run check   # lint:gas → typecheck (strict) → test:unit (Vitest) → bui
 ## 繁體中文
 
 ### 專案現況
-- **`v1.0.0` 正式就緒**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（20 支純原語模組）、Tier 2 `src/core/`（15 支治理模組、28 個宣告式內建 Action、`Zero-GAS-IO-in-Core`）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 下游範例，以及 **45 個 Vitest 測試案例**已全部通過 `npm run check` 驗證。
+- **已完成核心強化（`v1.0.0` ＋ Unreleased 強化）**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（20 支純原語模組 ＋ 桶檔 `index.ts`）、Tier 2 `src/core/`（14 支治理模組 ＋ 桶檔 `index.ts`，28 個宣告式內建 Action、`Zero-GAS-IO-in-Core`）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 下游範例與規格範本、零依賴實機 E2E 煙霧測試（`npm run test:e2e`），以及 **17 支測試檔、56 個 Vitest 測試案例**全數通過 6 階段 `npm run check` 驗證。
 
 ### 核心架構與特色
 
 `gas-core` 專為**零固定主機費、資料主權 100% 留存客戶 Google Drive、且需要完整權限與稽核治理**的系統打造，設計為可供多個獨立下游業務倉庫透過標準 ESM `import` 複用的核心套件：
 
-- **執行期零第三方依賴（Zero Runtime Dependencies）**：`types/`、`base/`、`core/` 100% 以精簡可控 TypeScript 自寫，確保 GAS V8 冷啟動最快、bundle 最小且 AI Code Review 全透明零黑盒。
+- **GAS 執行期零第三方依賴（Zero GAS Runtime Dependencies）**：`types/`、`base/`、`core/` 100% 以精簡可控 TypeScript 自寫，確保 GAS V8 冷啟動最快、bundle 最小且 AI Code Review 全透明零黑盒（`package.json` 的 `dependencies` 僅包含供本機／CI 打包工具 `gas-core/build` 使用的 `esbuild` 與 `esbuild-gas-plugin`）。
 - **Tier 1 基礎底座（`src/base/`）— 純原語積木（嚴格無環 DAG、零排程編排）**：
   - Drive 四分法儲存（`public` / `member` / `data` / `_vault`）搭配宣告式策略表 `BASE_ZONE_POLICIES`、50KB 公開快取（抖動 TTL ＋ 60s 負快取）、樂觀鎖、30 天軟刪除垃圾桶與 5 份寫前快照（支援自動解密與防跨檔還原）。
   - GAS 原生密碼學保險箱（`GAS-HMAC-CTR-SHA256` ＋ Encrypt-then-MAC ＋ `kid` 金鑰輪換），100% 互通本機零依賴解密工具 `scripts/decrypt-backup.js`。
@@ -89,8 +94,12 @@ npm run check   # lint:gas → typecheck (strict) → test:unit (Vitest) → bui
   - **28 個宣告式內建治理 Action**（受 11 個核心保留命名空間保護，防止下游誤覆寫）。
   - **Template Method SSOT 寫入交易**（`coreMutateSsot`）、Google Sheets 兩段式冪等匯入、Strategy 脫敏 CSV/JSON 匯出，以及統一排程編排器（`scheduler.ts` ＋ 下游 `onDailyMaintenance` / `onWeeklyBackup` 鉤子）。
 - **雙層 AI 自動化 Code Review 體系**：
-  - 第一層確定性閘門（`npm run check`）自動攔截單向依賴違規、Node 內建模組、`Zero-GAS-IO-in-Core`、AI-First 命名違規與 4 欄 `@invariants` 契約標頭缺漏。
+  - 第一層確定性閘門（`npm run check`，共 6 關）自動攔截單向依賴違規、Node 內建模組與 Web-only API／執行期 `async`、`Zero-GAS-IO-in-Core`、AI-First 命名與 4 欄 `@invariants` 契約標頭缺漏，並同步執行文件自檢（`lint:docs`）。
   - 第二層語意審查（[gas-code-review](.agents/skills/gas-code-review/SKILL.md) / `/gas-code-review`）聚焦安全權限、併發鎖、GAS 配額、外部相容性與測試覆蓋。
+
+### 適用邊界與 GAS 配額提醒
+
+適合**中小企業內部系統、社團／協會管理、輕量電商／知識庫與中低併發後台**；不適合高併發公開 API、毫秒級即時協作或大型二進位檔案儲存——受限於 Google Apps Script 每日執行時數、單次 6 分鐘上限、`CacheService` 21,600 秒上限、`PropertiesService` 單值 9KB 上限與 Drive API 配額（詳見 [01-use-cases.md](docs/guides/01-use-cases.md)）。
 
 ### 知識庫與本機驗證
 
@@ -101,8 +110,9 @@ npm run check   # lint:gas → typecheck (strict) → test:unit (Vitest) → bui
 - **本機品質閘門與離線工具**：
   ```bash
   npm install
-  npm run check      # lint:gas → typecheck → test:unit → build:lib → build:gas
-  npm run ops:demo   # 本機無網離線展示伺服器
+  npm run check                                   # lint:gas → lint:docs → typecheck → test:unit → build:lib → build:gas
+  npm run test:e2e -- --url=<GAS_WEB_APP_URL>     # 零依賴 GAS Web App 實機煙霧測試
+  npm run ops:demo                                # 本機無網離線展示伺服器
   npm run ops:decrypt -- --in=./backup --key=<BASE64_KEY>
   ```
 

@@ -4,6 +4,33 @@
 
 ---
 
+## [Unreleased]
+
+### Added
+- 新增零依賴 GAS Web App 實機煙霧測試腳本 `tests/e2e/gas-webapp-smoke.mjs`（`npm run test:e2e`）與單元驗證 `tests/unit/build/e2e-smoke.test.ts`，並更新部署檢核清單 `docs/guides/05-deployment-checklist.md`。
+- 新增 `tests/helpers/gas-mock.ts` 真實 GAS 平台硬限制斷言（`CacheService.put` 21,600 秒 / 250 字元鍵 / 100KB 值；`PropertiesService.setProperty` 9KB 單值 / 500KB 總量）。
+- 新增 `.agents/hooks.json` 與 `.agents/hooks/guard-deploy.js`，於 `PreToolUse` 攔截部署指令（`clasp push/deploy`、`npm run push/deploy`）與高風險 Git 操作。
+- 新增 `docs/BACKLOG.md` 作為本倉工程待辦活文件，並補齊 `tests/unit/build/audit-gas-rules.test.ts` 驗證靜態守衛違規攔截。
+- 新增 `.gitattributes` 強制跨平台文本與 CLI 腳本統一為 LF 換行符，避免 Windows CRLF 破壞 shebang 或 ESM 測試轉譯；同步更新 `README.md` 測試數、6 關檢查與 GAS 適用邊界說明。
+
+### Changed
+- 標準化 AI 協作目錄為 `.agents/`（8 支現代 Skills，移除舊版 workflows），並將靜態守衛與文件自檢腳本解耦至 `scripts/audit-gas-rules.js` 與 `scripts/audit-docs-sync.js`。
+- 升級 `scripts/audit-gas-rules.js` 至 10 項靜態檢查（新增 GAS 執行期封鎖 Web-only API 與 `async`、`kebab-case` 檔名及 `base*`/`core*`/`BASE_*`/`CORE_*` 匯出前綴檢查）；將 `npm run lint:docs` 正式納入 6 階段 `npm run check` 與 `.github/workflows/ci.yml`（`push` / `pull_request` 自動觸發）。
+- 將原 `docs/custom/` 下 7 份下游業務規格與動態上下文範本搬移至 `examples/minimal-app/docs/`，維持根目錄 `docs/` 100% 專注於 `gas-core` 核心套件文件。
+- 清除舊專案遷移遺留文件，重編 ADR（`001-esm-bundle-architecture.md`、`002-ai-automated-code-review.md`），並將 `naming-conventions.md` 納入 `docs/specs/05-naming-conventions.md`（同步修正 11 保留命名空間、28 個內建 Action、6 步 Middleware 管線等規格數據）。
+- 優化 `src/base/drive-fs.ts` 葉節點快取短路策略與 `src/core/router.ts` Fail-Fast 零 Drive RPC 驗證（未註冊 Action、方法不符、無效 Payload 於進認證前即拒絕）；單元測試擴充至 **17 支測試檔、56 個測試案例**。
+
+### Fixed
+- 修復 `CacheService.put()` TTL 超過 GAS 21,600 秒（6 小時）硬上限之實機執行錯誤：新增 `CACHE_MAX_TTL_SEC = 21600`，調整 `ANALYTICS_BUCKET_TTL_SEC` 並於 `src/base/metrics.ts` 與 `src/base/rate-limit.ts` 統一 clamp。
+- 強化 `src/base/backup.ts` 45MB 壓縮前容量防呆、`src/base/ops-tools.ts` `GBASE:SYS:TENANTS` 9KB 保護水位與 `ScriptLock`、`src/base/system-health.ts` 熔斷鎖保護、`src/base/auth-device-2fa.ts` OTP 寄信失敗回滾，以及 `src/base/storage.ts` / `src/base/lock.ts` 檔名安全檢核與損毀快取防禦。
+- 強化 `src/core/sheet-sync.ts` 強制要求 `idempotencyField` 並映射 `ERR_CORE_SHEET_IDEMPOTENCY_CONFLICT`、`src/core/app-factory.ts` 非物件 JSON 防呆，以及 `src/core/json-engine.ts` 單筆檔名隔離。
+
+### Security
+- 強化 `src/core/authz.ts` 跨層級 `OWNER` 裝置保護，禁止低權限或平級越權撤銷 `OWNER` 裝置。
+- 強化 `src/core/ops-service.ts` 獨立 RBAC / `readOnly` 守衛與樂觀鎖，以及 `src/core/view-service.ts` `personalScoped` 視圖 Fail-Closed 防護。
+
+---
+
 ## [1.0.0] - 2026-12-18
 
 ### Architecture & Packaging

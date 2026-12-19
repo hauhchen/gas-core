@@ -21,6 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint:gas
+      - run: npm run lint:admin
       - run: npm run lint:docs
       - run: npm run typecheck
       - run: npm run test:unit

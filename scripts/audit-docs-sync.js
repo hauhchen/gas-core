@@ -27,7 +27,7 @@ function walkMd(dir, out = []) {
   return out;
 }
 
-const mdFiles = ['AGENTS.md', 'README.md', 'CHANGELOG.md', ...walkMd('docs'), ...walkMd('.agents')].filter((f) =>
+const mdFiles = ['AGENTS.md', 'admin-web/AGENTS.md', 'README.md', 'CHANGELOG.md', ...walkMd('docs'), ...walkMd('.agents')].filter((f) =>
   fs.existsSync(path.resolve(ROOT, f))
 );
 

@@ -29,6 +29,9 @@
 | `docs/specs/03-core-design.md` | `src/core/` `[設計與 DAG SSOT]` | `Zero-GAS-IO-in-Core`、16 檔無環 DAG、2FA 防死鎖、11 保留命名空間與編輯鎖安全不變量 | 理解 `core` 安全動機、修改治理引擎或 AI Code Review 時 |
 | `docs/specs/04-build-and-packaging.md` | `src/build/` | `esbuild` + `esbuild-gas-plugin`、`gas-core` ESM 匯出、Git `prepare` 編譯、CLI 與 5 大 GAS 入口驗證 | 調整建置流程、打包設定或排查 GAS 入口宣告問題時 |
 | `docs/specs/05-naming-conventions.md` | 全系統命名契約 | ESM AI-First 命名詳表（檔名、函式前綴、標準動詞庫、單位後綴、錯誤碼與 4 欄契約標頭） | 新增檔案、公開 API、常數、型別或錯誤碼時 |
+| `docs/ADMIN_WEB_FRAMEWORK.md` | `admin-web/` `[前端框架規格]` | 零執行期依賴純 TypeScript Admin SPA 薄框架（Theme CSS、Layout 抽換、SDUI、Cache-First 與 Batch Commit） | 設計、開發或審查 `admin-web/` 前端框架時 |
+| `docs/AGY_PROMPTS.md` | `admin-web/` `[雙階段執行指南]` | `admin-web/` 規格建立與最小可運行骨架實作之分階段提示詞與驗收條件 | 啟動 `admin-web/` 下一階段實作與驗收時 |
+| `admin-web/AGENTS.md` | `admin-web/` `[前端 AI 硬規則]` | `admin-web/` 目錄職責、5 條硬規則（禁直接 I/O、禁 `.style.`、禁 `innerHTML`）與 `lint:admin` 閘門 | 修改 `admin-web/` 內任何檔案前必讀 |
 
 ---
 

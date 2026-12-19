@@ -41,8 +41,8 @@
 ## 4. Antigravity (`agy`) AI 協作與自動化測試配套
 - **三層 AI 治理體系（Rules + Skills + Lifecycle Hooks）**：
   - **Rules（`AGENTS.md`）**：常駐單一真相最高規範（詳細命名契約按需查閱 `docs/specs/05-naming-conventions.md`）。
-  - **Skills（`.agent/skills/`）**：兼具語意自動觸發與 `/<skill>` 斜線指令的模組化技能包（`pre-dev-check`、`gas-core-dev`、`gas-v8-guard`、`gas-code-review`、`gas-ssot-builder`、`gas-ops-debugger`、`gas-upstream-sync`、`handoff`）。
-  - **Lifecycle Hooks（`.agent/hooks.json`）**：於 `PreToolUse` 系統層級強制攔截 `push` / `deploy` 指令，確保未經人工確認不得推送至 GAS 雲端。
+  - **Skills（`.agents/skills/`）**：兼具語意自動觸發與 `/<skill>` 斜線指令的模組化技能包（`pre-dev-check`、`gas-core-dev`、`gas-v8-guard`、`gas-code-review`、`gas-ssot-builder`、`gas-ops-debugger`、`gas-upstream-sync`、`handoff`）。
+  - **Lifecycle Hooks（`.agents/hooks.json`）**：於 `PreToolUse` 系統層級強制攔截 `push` / `deploy` 指令，確保未經人工確認不得推送至 GAS 雲端。
 - **自動化單元測試、打包驗證與品質閘門**：
   - 採用 **Vitest**（`npm run test:unit`）搭配記憶體版 GAS Runtime Mock（`tests/helpers/gas-mock.ts`），涵蓋 `tests/unit/base/`、`tests/unit/core/` 與 `tests/unit/build/`（含打包後 `Code.js` 於 Node `vm` 沙盒端到端驗證）。
   - 透過單一品質閘門 `npm run check` 串聯 `lint:gas` → `typecheck`（`strict: true`）→ `test:unit` → `build:lib` → `build:gas`；CI 流程定義於 `.github/workflows/ci.yml`。

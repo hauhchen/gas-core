@@ -45,7 +45,8 @@
   "scripts": {
     "clasp:login": "clasp login",
     "clasp:create": "clasp create --type webapp --title \"gas-core\" --rootDir dist/gas",
-    "lint:gas": "node .agent/skills/gas-v8-guard/scripts/audit-gas-rules.js",
+    "lint:gas": "node scripts/audit-gas-rules.js",
+    "lint:docs": "node scripts/audit-docs-sync.js",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit",
     "test:unit": "vitest run",

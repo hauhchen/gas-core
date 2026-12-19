@@ -30,7 +30,7 @@
   - **Template Method SSOT Writes** (`coreMutateSsot`), two-stage idempotent Google Sheets sync, strategy-based masked CSV/JSON export, and `scheduler.ts` orchestrating daily/weekly maintenance with downstream `onDailyMaintenance` / `onWeeklyBackup` hooks.
 - **Two-Layer AI Code Review System**:
   - Deterministic Gate (`npm run check`) enforces unidirectional dependencies, no Node built-ins in runtime, `Zero-GAS-IO-in-Core`, AI-First naming, and 4-tag `@invariants` module headers.
-  - Semantic AI Review ([gas-code-review](.agent/skills/gas-code-review/SKILL.md) / `/gas-code-review`) focuses on security, concurrency, GAS quotas, compatibility, and test coverage.
+  - Semantic AI Review ([gas-code-review](.agents/skills/gas-code-review/SKILL.md) / `/gas-code-review`) focuses on security, concurrency, GAS quotas, compatibility, and test coverage.
 
 ### Downstream Usage (Git Dependency + ESM)
 
@@ -90,7 +90,7 @@ npm run check   # lint:gas → typecheck (strict) → test:unit (Vitest) → bui
   - **Template Method SSOT 寫入交易**（`coreMutateSsot`）、Google Sheets 兩段式冪等匯入、Strategy 脫敏 CSV/JSON 匯出，以及統一排程編排器（`scheduler.ts` ＋ 下游 `onDailyMaintenance` / `onWeeklyBackup` 鉤子）。
 - **雙層 AI 自動化 Code Review 體系**：
   - 第一層確定性閘門（`npm run check`）自動攔截單向依賴違規、Node 內建模組、`Zero-GAS-IO-in-Core`、AI-First 命名違規與 4 欄 `@invariants` 契約標頭缺漏。
-  - 第二層語意審查（[gas-code-review](.agent/skills/gas-code-review/SKILL.md) / `/gas-code-review`）聚焦安全權限、併發鎖、GAS 配額、外部相容性與測試覆蓋。
+  - 第二層語意審查（[gas-code-review](.agents/skills/gas-code-review/SKILL.md) / `/gas-code-review`）聚焦安全權限、併發鎖、GAS 配額、外部相容性與測試覆蓋。
 
 ### 知識庫與本機驗證
 

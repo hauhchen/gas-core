@@ -20,7 +20,7 @@
    - `typecheck`（`strict: true`、`noUnusedLocals`、`noUnusedParameters`、`noImplicitReturns`）
    - `test`（`vitest run`）
    - `build:lib` ＋ `build:gas`（含驗證 `dist/Code.js` 頂層 5 個 GAS 入口函式宣告）
-2. **第二層（AI 語意審查：`.agent/skills/gas-code-review/SKILL.md`）**：
+2. **第二層（AI 語意審查：`.agents/skills/gas-code-review/SKILL.md`）**：
    - 嚴禁重複評論第一層已檢核的項目，100% 聚焦 5 大高價值語意象限：`SECURITY`、`CONCURRENCY`、`GAS_RUNTIME`、`COMPATIBILITY`、`QUALITY_AND_TESTS`。
 
 ### 決策 B：程式碼層級的 Review-Friendly 設計

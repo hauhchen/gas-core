@@ -24,11 +24,11 @@
     - `CacheService.put`：強制檢查 `ttlSec <= 21600`、鍵長 `<= 250`、UTF-8 大小 `<= 100KB`，超標直接拋錯。
     - `PropertiesService.setProperty`：強制檢查單值 `<= 9KB`、總量 `<= 500KB`。
 - [ ] **擴充靜態守衛規則並整合文件自檢**
-  - **位置**：`.agent/skills/gas-v8-guard/scripts/audit-gas-rules.js`、`package.json`
+  - **位置**：`scripts/audit-gas-rules.js`、`package.json`
   - **建議修法**：
     - 於 GAS 執行期層級封鎖 GAS V8 不支援的 Web-only API（`fetch`、`setTimeout`、`setInterval`、`new URL`、`TextEncoder`、`crypto.randomUUID`）與 `async` 函式宣告（僅 `src/build/` 允許 `async`）。
     - 補齊檔名 `kebab-case` 與一般匯出函式 `base*`/`core*` 前綴靜態檢查。
-    - 評估將 `.agent/skills/gas-v8-guard/scripts/audit-docs-sync.js` 納入 `npm run check`（或獨立 `npm run lint:docs`）。
+    - 評估將 `npm run lint:docs`（`scripts/audit-docs-sync.js`）併入 `npm run check` 與 CI。
 - [ ] **補齊 CI 自動觸發與備份／屬性容量防呆**
   - **位置**：`.github/workflows/ci.yml`、`src/base/backup.ts`、`src/base/ops-tools.ts`
   - **建議修法**：
@@ -40,9 +40,8 @@
 
 ## P2 — 結構解耦與品質精進
 
-- [ ] **解耦 CI 腳本與 `.agent/` 目錄，並標準化為 `.agents/`**
-  - **位置**：`package.json`、`.agent/skills/gas-v8-guard/scripts/`
-  - **建議修法**：將 `audit-gas-rules.js` 與 `audit-docs-sync.js` 移至 `scripts/` 由 `package.json` 呼叫，同時將 `.agent/` 更名為 Antigravity 官方推薦複數目錄 `.agents/`。
+- [x] **解耦 CI 腳本並標準化 AI 設定目錄為 `.agents/`**
+  - 已將 `audit-gas-rules.js` 與 `audit-docs-sync.js` 移至 `scripts/`，由 `package.json`（`lint:gas`、`lint:docs`）統一呼叫，並完成 `.agents/` 目錄標準化。
 - [ ] **修正程式碼標頭微瑕與擴充測試密度**
   - **位置**：`src/base/index.ts`（第 3 行標頭「共 17 支」→ 實際 20 支）、`tests/unit/core/`、`tests/e2e/`
   - **建議修法**：修正註解數字，並針對 28 個內建 Action、`scheduler.ts` 與 `sheet-sync.ts` 異常恢復分支補齊單元測試。

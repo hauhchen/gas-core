@@ -24,6 +24,6 @@
     "scripts",
     "tests",
     "examples",
-    ".agent"
+    ".agents"
   ]
 }

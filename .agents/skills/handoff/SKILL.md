@@ -10,7 +10,7 @@ description: 階段收工、準備切換對話或交接任務前觸發（亦支�
 2. 若本次開發踩到新的 GAS V8 限制、`esbuild-gas-plugin` 特性或架構邊界經驗，確認是否已補充至對應 `docs/specs/`、`docs/adr/` 或 `docs/guides/`。
 3. 依本次異動類型執行對應驗收：
    - 修改程式碼（`src/`、`tests/`、`scripts/` 或 `package.json`）：執行 `npm run check`。
-   - 修改文件或 `.agent/`：執行 `node .agent/skills/gas-v8-guard/scripts/audit-docs-sync.js`。
+   - 修改文件或 `.agents/`：執行 `npm run lint:docs`（`scripts/audit-docs-sync.js`）。
 4. **完成判定**：向使用者輸出精簡交接摘要後收尾，必含三欄：
    - **已完成項目**（含關鍵檔案與分支狀態）
    - **驗證結果**（`npm run check` 或 `audit-docs-sync.js` 結論）

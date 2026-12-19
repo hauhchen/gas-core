@@ -64,4 +64,4 @@ src/standalone.ts (或下游 src/index.ts)
 - **第二層：AI 語意 Code Review（`/gas-code-review`）**
   專注審查靜態檢查無法涵蓋的 5 大風險：AuthZ/2FA 安全漏洞、鎖與併發一致性、GAS N+1 RPC 與配額雷區、外部協定相容性、測試覆蓋缺口；輸出統一嚴重度分級（`P0` / `P1` / `P2` / `Nit`）。
 - **專用 Skills 索引**：本倉核心開發（`gas-core-dev`）、開發前核對（`pre-dev-check`）、靜態守衛與驗證（`gas-v8-guard`）、語意審查（`gas-code-review`）、下游 SSOT 建構（`gas-ssot-builder`）、錯誤與維運除錯（`gas-ops-debugger`）、版本發佈與升級（`gas-upstream-sync`）、交接總結（`handoff`）。
-- **部署禁令（軟規則 ＋ `hooks.json` 系統攔截）**：除非使用者明確下令，否則**嚴禁執行 `npm run push`、`npm run deploy`、`clasp push` 或 `clasp deploy`**（`.agent/hooks.json` 亦已於 `PreToolUse` 強制介入確認）。
+- **部署禁令（軟規則 ＋ `hooks.json` 系統攔截）**：除非使用者明確下令，否則**嚴禁執行 `npm run push`、`npm run deploy`、`clasp push` 或 `clasp deploy`**（`.agents/hooks.json` 亦已於 `PreToolUse` 強制介入確認）。

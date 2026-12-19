@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * gas-core 文件與 .agent 同步自檢腳本（零外部依賴）
+ * gas-core 文件與 .agents 同步自檢腳本（零外部依賴）
  * 檢查：Markdown 斷鏈、反引號專案路徑、ERR_BASE_/ERR_CORE_ 錯誤碼、
  * 28 個內建 Action 名稱、src/ 實際匯出符號一致性、以及 SKILL.md frontmatter 規範。
  */
@@ -28,7 +28,7 @@ function walkMd(dir, out = []) {
   return out;
 }
 
-const mdFiles = ['AGENTS.md', 'README.md', 'CHANGELOG.md', ...walkMd('docs'), ...walkMd('.agent')].filter((f) =>
+const mdFiles = ['AGENTS.md', 'README.md', 'CHANGELOG.md', ...walkMd('docs'), ...walkMd('.agents')].filter((f) =>
   fs.existsSync(path.resolve(ROOT, f))
 );
 
@@ -90,7 +90,7 @@ for (const relFile of mdFiles) {
   }
 
   // 2. 反引號專案路徑檢查
-  for (const m of content.matchAll(/`((?:src|docs|\.agent|scripts|tests|examples)\/[A-Za-z0-9_./-]+\.(?:ts|js|mjs|md|json))`/g)) {
+  for (const m of content.matchAll(/`((?:src|docs|\.agents|scripts|tests|examples)\/[A-Za-z0-9_./-]+\.(?:ts|js|mjs|md|json))`/g)) {
     const refPath = m[1];
     if (refPath.includes('*') || refPath.includes('<') || refPath.startsWith('docs/custom/') || downstreamExamplePaths.has(refPath)) {
       continue;
@@ -126,8 +126,8 @@ for (const relFile of mdFiles) {
   }
 }
 
-// 6. .agent/skills/*/SKILL.md YAML frontmatter 檢查
-const skillsRoot = path.resolve(ROOT, '.agent/skills');
+// 6. .agents/skills/*/SKILL.md YAML frontmatter 檢查
+const skillsRoot = path.resolve(ROOT, '.agents/skills');
 let skillCount = 0;
 if (fs.existsSync(skillsRoot)) {
   for (const entry of fs.readdirSync(skillsRoot, { withFileTypes: true })) {
@@ -135,22 +135,22 @@ if (fs.existsSync(skillsRoot)) {
     skillCount += 1;
     const skillFile = path.join(skillsRoot, entry.name, 'SKILL.md');
     if (!fs.existsSync(skillFile)) {
-      errors.push(`[Skill 缺檔] .agent/skills/${entry.name} 缺少 SKILL.md`);
+      errors.push(`[Skill 缺檔] .agents/skills/${entry.name} 缺少 SKILL.md`);
       continue;
     }
     const text = fs.readFileSync(skillFile, 'utf8');
     const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
     if (!fm) {
-      errors.push(`[Skill 格式] .agent/skills/${entry.name}/SKILL.md 缺少 YAML frontmatter`);
+      errors.push(`[Skill 格式] .agents/skills/${entry.name}/SKILL.md 缺少 YAML frontmatter`);
       continue;
     }
     const nameMatch = fm[1].match(/^name:\s*(.+)$/m);
     const descMatch = fm[1].match(/^description:\s*(.+)$/m);
     if (!nameMatch || nameMatch[1].trim() !== entry.name) {
-      errors.push(`[Skill 名稱不符] .agent/skills/${entry.name}/SKILL.md -> name 應為 ${entry.name}`);
+      errors.push(`[Skill 名稱不符] .agents/skills/${entry.name}/SKILL.md -> name 應為 ${entry.name}`);
     }
     if (!descMatch || !descMatch[1].trim()) {
-      errors.push(`[Skill 缺描述] .agent/skills/${entry.name}/SKILL.md 缺少 description`);
+      errors.push(`[Skill 缺描述] .agents/skills/${entry.name}/SKILL.md 缺少 description`);
     }
   }
 }

@@ -25,9 +25,9 @@
           ▲           ▲          ▲          ▲              ▲
 第 3 層：history-snapshot.ts            audit-buffer.ts（Hot Path：64KB 輪轉小檔）
           ▲                                 ▲
-第 4 層：storage.ts（CRUD＋軟刪除）     audit-archive.ts（Cold Path：批次歸檔至 Sheet）   metrics.ts（90 天統計緩衝）
+第 4 層：storage.ts（CRUD＋軟刪除）     audit-archive.ts（Cold Path：批次歸檔至 Sheet）
           ▲                                 ▲
-第 5 層：lock.ts  auth-token.ts  auth-device-2fa.ts  backup.ts  system-health.ts  ops-tools.ts
+第 5 層：lock.ts  metrics.ts（90 天統計）  auth-token.ts  auth-device-2fa.ts  backup.ts  system-health.ts  ops-tools.ts
           ▲
        index.ts（統一匯出 gas-core/base）
 ```

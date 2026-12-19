@@ -6,16 +6,16 @@
  */
 
 import type {
+  BaseApprovedDevicesStore,
   BaseCircuitCheckResult,
   BaseHeartbeatFreshnessResult,
   BaseHeartbeatRecord,
 } from '../types/base';
 import { baseSendAlertOnce } from './alert';
-import { BASE_APPROVED_DEVICES_FILE, baseGetApprovedDevicesStore } from './auth-device-2fa';
 import { BASE_DEFAULTS, BASE_SYS_KEYS, baseResolveActiveRoot } from './config';
 import { baseGetMasterKey } from './crypto';
 import { baseConsumeRateLimit } from './rate-limit';
-import { baseReadSystemJson, baseWriteSystemJson } from './storage';
+import { baseReadSystemJson, baseWriteSystemJson, baseWriteSystemJsonNoLock } from './storage';
 
 export const BASE_HEARTBEAT_FILE = 'system-heartbeat.json';
 
@@ -63,16 +63,24 @@ export function baseVerifyMasterKeyAvailable(): boolean {
   }
 }
 
-/** 清理已超過 90 天有效期之核准設備，回傳清理筆數 */
+/** 於 ScriptLock 保護下清理已超過 90 天有效期之核准設備，回傳清理筆數（避免與併發綁定產生 Lost Update） */
 export function basePruneExpiredDevices(nowMs = Date.now()): number {
-  const devStore = baseGetApprovedDevicesStore();
-  const beforeCount = devStore.devices.length;
-  devStore.devices = devStore.devices.filter((d) => d.expiresAt > nowMs);
-  const removed = beforeCount - devStore.devices.length;
-  if (removed > 0) {
-    baseWriteSystemJson(BASE_APPROVED_DEVICES_FILE, devStore);
+  const scriptLock = LockService.getScriptLock();
+  scriptLock.waitLock(BASE_DEFAULTS.LOCK_WAIT_WRITE_MS);
+  try {
+    const rawStore = baseReadSystemJson<BaseApprovedDevicesStore>(BASE_DEFAULTS.APPROVED_DEVICES_FILE);
+    const devStore: BaseApprovedDevicesStore =
+      rawStore && Array.isArray(rawStore.devices) ? rawStore : { devices: [] };
+    const beforeCount = devStore.devices.length;
+    devStore.devices = devStore.devices.filter((d) => d.expiresAt > nowMs);
+    const removed = beforeCount - devStore.devices.length;
+    if (removed > 0) {
+      baseWriteSystemJsonNoLock(BASE_DEFAULTS.APPROVED_DEVICES_FILE, devStore);
+    }
+    return removed;
+  } finally {
+    scriptLock.releaseLock();
   }
-  return removed;
 }
 
 /** 寫入最新系統巡檢心跳檔（system-heartbeat.json）與 HEALTH_FLAGS 屬性 */

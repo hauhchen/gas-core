@@ -6,6 +6,7 @@
  */
 
 import type { BaseManagedTenantRef, BaseTenantRecord, BaseWeeklyBackupResult } from '../types/base';
+import { baseSendAlertOnce } from './alert';
 import { baseGetAuditPendingFolder } from './audit-buffer';
 import { BASE_DEFAULTS, BASE_SYS_KEYS, baseFormatErrorMessage, baseResolveActiveRoot } from './config';
 import { baseGetSystemFolder, baseGetTenantZoneFolder } from './drive-fs';
@@ -87,11 +88,35 @@ export function baseSendBackupArchiveForTenants(
   }
 
   const blobs: GoogleAppsScript.Base.Blob[] = [];
+  let totalSourceBytes = 0;
+  let exceededSourceLimit = false;
+
+  const tryCollectBlob = (file: GoogleAppsScript.Drive.File, archiveName: string): void => {
+    if (exceededSourceLimit) {
+      return;
+    }
+    const blob = file.getBlob().copyBlob();
+    const blobBytes = blob.getBytes().length;
+    if (totalSourceBytes + blobBytes > BASE_DEFAULTS.BACKUP_MAX_ZIP_SOURCE_BYTES) {
+      exceededSourceLimit = true;
+      return;
+    }
+    totalSourceBytes += blobBytes;
+    blob.setName(archiveName);
+    blobs.push(blob);
+  };
+
   targets.forEach((t) => {
+    if (exceededSourceLimit) {
+      return;
+    }
     BASE_DEFAULTS.TENANT_SUBDIRS.forEach((zone) => {
+      if (exceededSourceLimit) {
+        return;
+      }
       const zoneFolder = baseGetTenantZoneFolder(t.orgType, t.tenantId, zone);
       const iter = zoneFolder.getFiles();
-      while (iter.hasNext()) {
+      while (iter.hasNext() && !exceededSourceLimit) {
         const file = iter.next();
         if (file.isTrashed()) {
           continue;
@@ -99,23 +124,40 @@ export function baseSendBackupArchiveForTenants(
         if (typeof file.getMimeType === 'function' && file.getMimeType() === BASE_DEFAULTS.GOOGLE_SHEET_MIME_TYPE) {
           continue;
         }
-        const blob = file.getBlob().copyBlob();
-        blob.setName(`${t.orgType}/${t.tenantId}/${zone}/${file.getName()}`);
-        blobs.push(blob);
+        tryCollectBlob(file, `${t.orgType}/${t.tenantId}/${zone}/${file.getName()}`);
       }
     });
 
+    if (exceededSourceLimit) {
+      return;
+    }
     const pendingFolder = baseGetAuditPendingFolder(t.orgType, t.tenantId);
     const pendingIter = pendingFolder.getFiles();
-    while (pendingIter.hasNext()) {
+    while (pendingIter.hasNext() && !exceededSourceLimit) {
       const file = pendingIter.next();
       if (!file.isTrashed() && file.getName().endsWith('.jsonl')) {
-        const blob = file.getBlob().copyBlob();
-        blob.setName(`${t.orgType}/${t.tenantId}/_vault/${BASE_DEFAULTS.VAULT_AUDIT_PENDING_DIR}/${file.getName()}`);
-        blobs.push(blob);
+        tryCollectBlob(
+          file,
+          `${t.orgType}/${t.tenantId}/_vault/${BASE_DEFAULTS.VAULT_AUDIT_PENDING_DIR}/${file.getName()}`
+        );
       }
     }
   });
+
+  if (exceededSourceLimit) {
+    baseSendAlertOnce(
+      'BACKUP_SOURCE_SIZE_EXCEEDED',
+      '每週備份原始容量超標警告',
+      `備份原始檔案總量超過 ${Math.round(BASE_DEFAULTS.BACKUP_MAX_ZIP_SOURCE_BYTES / (1024 * 1024))}MB 保護上限，已中止 Utilities.zip 以避免 GAS 記憶體逾限，請拆分或歸檔大型檔案。`
+    );
+    return {
+      ok: false,
+      tenantCount: targets.length,
+      fileCount: blobs.length,
+      sizeBytes: totalSourceBytes,
+      message: '備份原始檔案總量超過 45MB 保護上限，已中止壓縮並發送告警',
+    };
+  }
 
   if (blobs.length === 0) {
     return { ok: true, message: '目前無業務檔案需備份' };

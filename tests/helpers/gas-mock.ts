@@ -51,7 +51,9 @@ export interface GasMockEnv {
   triggers: string[];
   rootFolders: MockFolderState[];
   spreadsheets: Map<string, MockSpreadsheetState>;
+  rpcCounts: { getFolderById: number };
   setMailQuota: (quota: number) => void;
+  setMailSendError: (err: Error | null) => void;
   setEffectiveUserEmail: (email: string) => void;
   setLockBusy: (isBusy: boolean) => void;
   setFetchHandler: (handler: (url: string) => { code: number; text: string }) => void;
@@ -118,7 +120,9 @@ export function installGasMockEnv(): GasMockEnv {
   };
   folderById.set(driveMyDrive.id, driveMyDrive);
 
+  const rpcCounts = { getFolderById: 0 };
   let mailQuota = 100;
+  let mailSendError: Error | null = null;
   let effectiveUserEmail = 'owner@example.com';
   let lockBusy = false;
   let fetchHandler: (url: string) => { code: number; text: string } = () => ({
@@ -306,11 +310,29 @@ export function installGasMockEnv(): GasMockEnv {
     },
   };
 
+  const GAS_PROP_MAX_VALUE_BYTES = 9 * 1024;
+  const GAS_PROP_MAX_TOTAL_BYTES = 500 * 1024;
+  const GAS_CACHE_MAX_TTL_SEC = 21600;
+  const GAS_CACHE_MAX_KEY_LEN = 250;
+  const GAS_CACHE_MAX_VALUE_BYTES = 100 * 1024;
+
   g.PropertiesService = {
     getScriptProperties: () => ({
       getProperty: (k: string) => (Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null),
       setProperty: (k: string, v: string) => {
-        props[k] = String(v);
+        const keyStr = String(k);
+        const valStr = String(v);
+        if (Buffer.byteLength(valStr, 'utf8') > GAS_PROP_MAX_VALUE_BYTES) {
+          throw new Error(`Property value exceeds GAS 9KB limit (${keyStr})`);
+        }
+        const nextTotal = Object.entries({ ...props, [keyStr]: valStr }).reduce(
+          (sum, [pk, pv]) => sum + Buffer.byteLength(pk, 'utf8') + Buffer.byteLength(pv, 'utf8'),
+          0
+        );
+        if (nextTotal > GAS_PROP_MAX_TOTAL_BYTES) {
+          throw new Error('Total properties size exceeds GAS 500KB limit');
+        }
+        props[keyStr] = valStr;
       },
       deleteProperty: (k: string) => {
         delete props[k];
@@ -330,7 +352,18 @@ export function installGasMockEnv(): GasMockEnv {
         return entry.value;
       },
       put: (k: string, v: string, ttlSec = 600) => {
-        cache.set(k, { value: String(v), expiresAt: Date.now() + ttlSec * 1000 });
+        const keyStr = String(k);
+        const valStr = String(v);
+        if (keyStr.length > GAS_CACHE_MAX_KEY_LEN) {
+          throw new Error(`Cache key exceeds GAS 250-char limit (${keyStr.length})`);
+        }
+        if (!Number.isFinite(ttlSec) || ttlSec < 1 || ttlSec > GAS_CACHE_MAX_TTL_SEC) {
+          throw new Error(`Invalid argument: expirationInSeconds (${ttlSec}) must be between 1 and 21600`);
+        }
+        if (Buffer.byteLength(valStr, 'utf8') > GAS_CACHE_MAX_VALUE_BYTES) {
+          throw new Error(`Cache value exceeds GAS 100KB limit (${keyStr})`);
+        }
+        cache.set(keyStr, { value: valStr, expiresAt: Date.now() + ttlSec * 1000 });
       },
       remove: (k: string) => {
         cache.delete(k);
@@ -355,6 +388,7 @@ export function installGasMockEnv(): GasMockEnv {
 
   g.DriveApp = {
     getFolderById: (id: string) => {
+      rpcCounts.getFolderById += 1;
       const f = folderById.get(id);
       if (!f) throw new Error(`Folder not found: ${id}`);
       return wrapFolder(f);
@@ -452,6 +486,9 @@ export function installGasMockEnv(): GasMockEnv {
   g.MailApp = {
     getRemainingDailyQuota: () => mailQuota,
     sendEmail: (opts: MockSentEmail) => {
+      if (mailSendError) {
+        throw mailSendError;
+      }
       sentEmails.push(opts);
       mailQuota = Math.max(0, mailQuota - 1);
     },
@@ -540,8 +577,12 @@ export function installGasMockEnv(): GasMockEnv {
     triggers,
     rootFolders,
     spreadsheets,
+    rpcCounts,
     setMailQuota: (q) => {
       mailQuota = q;
+    },
+    setMailSendError: (err) => {
+      mailSendError = err;
     },
     setEffectiveUserEmail: (email) => {
       effectiveUserEmail = email;

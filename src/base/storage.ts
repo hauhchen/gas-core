@@ -52,11 +52,12 @@ export function baseReadJson<T = unknown>(
   if (!baseIsValidStorageZone(zone)) {
     throw new GasAppError(BASE_ERRORS.ERR_BASE_INVALID_PAYLOAD, `不合法的儲存分區: ${zone}`);
   }
+  const safeName = baseAssertSafeFileName(fileName);
 
   const policy = BASE_ZONE_POLICIES[zone];
   const cache = CacheService.getScriptCache();
-  const dataCacheKey = baseBuildCacheKey('DATA', orgType, tenantId, `${zone}/${fileName}`);
-  const negCacheKey = baseBuildCacheKey('NEG', orgType, tenantId, `${zone}/${fileName}`);
+  const dataCacheKey = baseBuildCacheKey('DATA', orgType, tenantId, `${zone}/${safeName}`);
+  const negCacheKey = baseBuildCacheKey('NEG', orgType, tenantId, `${zone}/${safeName}`);
 
   if (policy.usePublicCache) {
     if (cache.get(negCacheKey)) {
@@ -71,19 +72,23 @@ export function baseReadJson<T = unknown>(
 
     const cachedRaw = cache.get(dataCacheKey);
     if (cachedRaw) {
-      const parsed = JSON.parse(cachedRaw) as { data: T; lastUpdated: string };
-      return {
-        ok: true,
-        code: BASE_ERRORS.OK,
-        data: parsed.data,
-        lastUpdated: parsed.lastUpdated,
-        fromCache: true,
-      };
+      try {
+        const parsed = JSON.parse(cachedRaw) as { data: T; lastUpdated: string };
+        return {
+          ok: true,
+          code: BASE_ERRORS.OK,
+          data: parsed.data,
+          lastUpdated: parsed.lastUpdated,
+          fromCache: true,
+        };
+      } catch {
+        cache.remove(dataCacheKey);
+      }
     }
   }
 
   const folder = baseGetTenantZoneFolder(orgType, tenantId, zone);
-  const file = baseFindFileInFolder(folder, fileName);
+  const file = baseFindFileInFolder(folder, safeName);
 
   if (!file) {
     if (policy.usePublicCache) {
@@ -102,7 +107,7 @@ export function baseReadJson<T = unknown>(
   const parsedJson = JSON.parse(rawText);
   const lastUpdated = file.getLastUpdated().toISOString();
 
-  const finalData: T = shouldEncryptFile(zone, fileName)
+  const finalData: T = shouldEncryptFile(zone, safeName)
     ? baseDecryptJson<T>(parsedJson)
     : (parsedJson as T);
 
@@ -140,6 +145,7 @@ export function baseWriteJson(
   if (!baseIsValidStorageZone(zone)) {
     throw new GasAppError(BASE_ERRORS.ERR_BASE_INVALID_PAYLOAD, `不合法的儲存分區: ${zone}`);
   }
+  const safeName = baseAssertSafeFileName(fileName);
 
   const scriptLock = LockService.getScriptLock();
   if (!scriptLock.tryLock(BASE_DEFAULTS.LOCK_WAIT_WRITE_MS)) {
@@ -153,7 +159,7 @@ export function baseWriteJson(
 
   try {
     const folder = baseGetTenantZoneFolder(orgType, tenantId, zone);
-    const existingFile = baseFindFileInFolder(folder, fileName);
+    const existingFile = baseFindFileInFolder(folder, safeName);
 
     if (existingFile) {
       const currentVersion = existingFile.getLastUpdated().toISOString();
@@ -169,7 +175,7 @@ export function baseWriteJson(
       baseSaveHistorySnapshot(orgType, tenantId, zone, existingFile, actorEmail || 'system');
     }
 
-    const contentToSave = shouldEncryptFile(zone, fileName)
+    const contentToSave = shouldEncryptFile(zone, safeName)
       ? JSON.stringify(baseEncryptJson(payloadObj), null, 2)
       : JSON.stringify(payloadObj, null, 2);
 
@@ -178,12 +184,12 @@ export function baseWriteJson(
       existingFile.setContent(contentToSave);
       savedFile = existingFile;
     } else {
-      savedFile = folder.createFile(fileName, contentToSave, 'application/json');
+      savedFile = folder.createFile(safeName, contentToSave, 'application/json');
     }
 
     const cache = CacheService.getScriptCache();
-    const dataCacheKey = baseBuildCacheKey('DATA', orgType, tenantId, `${zone}/${fileName}`);
-    const negCacheKey = baseBuildCacheKey('NEG', orgType, tenantId, `${zone}/${fileName}`);
+    const dataCacheKey = baseBuildCacheKey('DATA', orgType, tenantId, `${zone}/${safeName}`);
+    const negCacheKey = baseBuildCacheKey('NEG', orgType, tenantId, `${zone}/${safeName}`);
     cache.removeAll([dataCacheKey, negCacheKey]);
 
     return {

@@ -13,7 +13,6 @@ import type {
 } from '../types/base';
 import { GasAppError } from '../types/error';
 import { baseAppendAuditLog } from './audit-buffer';
-import { BASE_APPROVED_DEVICES_FILE } from './auth-device-2fa';
 import {
   BASE_DEFAULTS,
   BASE_ERRORS,
@@ -32,6 +31,17 @@ export function baseGetEffectiveUserEmail(): string {
   return (Session.getEffectiveUser().getEmail() || '').toLowerCase().trim();
 }
 
+/** 檢核即將寫入 PropertiesService 之序列化字串不超過 9KB 保護水位 */
+function assertPropertyWithinLimit(propKey: string, serialized: string): void {
+  const byteLen = Utilities.newBlob(serialized, 'application/json').getBytes().length;
+  if (byteLen > BASE_DEFAULTS.PROPERTIES_MAX_VALUE_BYTES) {
+    throw new GasAppError(
+      BASE_ERRORS.ERR_BASE_INVALID_PAYLOAD,
+      `屬性 ${propKey} 容量 (${byteLen} bytes) 超過 GAS 9KB 安全上限 (${BASE_DEFAULTS.PROPERTIES_MAX_VALUE_BYTES} bytes)`
+    );
+  }
+}
+
 /** 冪等初始化系統基礎環境：根目錄、_base-system、主金鑰、設備檔、一次性 12 碼救援碼與預設租戶 */
 export function baseEnsureSystemBootstrap(): BaseSystemBootstrapResult {
   const props = PropertiesService.getScriptProperties();
@@ -39,8 +49,8 @@ export function baseEnsureSystemBootstrap(): BaseSystemBootstrapResult {
   const sysFolder = baseGetSystemFolder();
   const master = baseGetMasterKey();
 
-  if (!baseReadSystemJson(BASE_APPROVED_DEVICES_FILE)) {
-    baseWriteSystemJson(BASE_APPROVED_DEVICES_FILE, { devices: [] });
+  if (!baseReadSystemJson(BASE_DEFAULTS.APPROVED_DEVICES_FILE)) {
+    baseWriteSystemJson(BASE_DEFAULTS.APPROVED_DEVICES_FILE, { devices: [] });
   }
 
   let generatedRecoveryCode: string | null = null;
@@ -102,39 +112,49 @@ export function baseCreateOrUpdateTenant(
     throw new GasAppError(BASE_ERRORS.ERR_BASE_INVALID_PAYLOAD, 'orgType、tenantId 與 ownerEmail 皆為必填');
   }
 
-  const props = PropertiesService.getScriptProperties();
-  const rawTenants = props.getProperty(BASE_SYS_KEYS.TENANTS);
-  const tenantsMap: Record<string, BaseTenantRecord> = rawTenants
-    ? (JSON.parse(rawTenants) as Record<string, BaseTenantRecord>)
-    : {};
   const key = `${safeOrg}:${safeTenant}`;
+  let current: BaseTenantRecord;
 
-  const existingKeys = Object.keys(tenantsMap);
-  if (!tenantsMap[key] && existingKeys.length >= BASE_DEFAULTS.MAX_TENANTS_PER_INSTANCE) {
-    throw new GasAppError(
-      BASE_ERRORS.ERR_BASE_INVALID_PAYLOAD,
-      `此實例已達租戶上限 (${BASE_DEFAULTS.MAX_TENANTS_PER_INSTANCE} 個)，請另開新 Google 帳號部署新 Pod！`
-    );
+  const scriptLock = LockService.getScriptLock();
+  scriptLock.waitLock(BASE_DEFAULTS.LOCK_WAIT_WRITE_MS);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const rawTenants = props.getProperty(BASE_SYS_KEYS.TENANTS);
+    const tenantsMap: Record<string, BaseTenantRecord> = rawTenants
+      ? (JSON.parse(rawTenants) as Record<string, BaseTenantRecord>)
+      : {};
+
+    const existingKeys = Object.keys(tenantsMap);
+    if (!tenantsMap[key] && existingKeys.length >= BASE_DEFAULTS.MAX_TENANTS_PER_INSTANCE) {
+      throw new GasAppError(
+        BASE_ERRORS.ERR_BASE_INVALID_PAYLOAD,
+        `此實例已達租戶上限 (${BASE_DEFAULTS.MAX_TENANTS_PER_INSTANCE} 個)，請另開新 Google 帳號部署新 Pod！`
+      );
+    }
+
+    current = tenantsMap[key] || {
+      orgType: safeOrg,
+      tenantId: safeTenant,
+      displayName: displayName || safeTenant.toUpperCase(),
+      status: BASE_TENANT_STATUS.ACTIVE,
+      createdAt: new Date().toISOString(),
+      members: {},
+    };
+    current.displayName = displayName || current.displayName;
+    current.members[cleanOwner] = BASE_ROLES.OWNER;
+    tenantsMap[key] = current;
+
+    const serialized = JSON.stringify(tenantsMap);
+    assertPropertyWithinLimit(BASE_SYS_KEYS.TENANTS, serialized);
+    props.setProperty(BASE_SYS_KEYS.TENANTS, serialized);
+  } finally {
+    scriptLock.releaseLock();
   }
 
   BASE_DEFAULTS.TENANT_SUBDIRS.forEach((zone) => {
     baseGetTenantZoneFolder(safeOrg, safeTenant, zone);
   });
   baseGetVaultHistoryFolder(safeOrg, safeTenant);
-
-  const current: BaseTenantRecord = tenantsMap[key] || {
-    orgType: safeOrg,
-    tenantId: safeTenant,
-    displayName: displayName || safeTenant.toUpperCase(),
-    status: BASE_TENANT_STATUS.ACTIVE,
-    createdAt: new Date().toISOString(),
-    members: {},
-  };
-  current.displayName = displayName || current.displayName;
-  current.members[cleanOwner] = BASE_ROLES.OWNER;
-  tenantsMap[key] = current;
-
-  props.setProperty(BASE_SYS_KEYS.TENANTS, JSON.stringify(tenantsMap));
 
   const existingConfig = baseReadJson(safeOrg, safeTenant, 'public', 'site-config.json');
   if (!existingConfig.ok) {
@@ -179,20 +199,28 @@ export function baseUpdateTenantStatus(
     throw new GasAppError(BASE_ERRORS.ERR_BASE_INVALID_PAYLOAD, `不合法的租戶狀態: ${newStatus}`);
   }
 
-  const props = PropertiesService.getScriptProperties();
-  const rawTenants = props.getProperty(BASE_SYS_KEYS.TENANTS);
-  const tenantsMap: Record<string, BaseTenantRecord> = rawTenants
-    ? (JSON.parse(rawTenants) as Record<string, BaseTenantRecord>)
-    : {};
   const key = `${orgType}:${tenantId}`.toLowerCase().trim();
+  const scriptLock = LockService.getScriptLock();
+  scriptLock.waitLock(BASE_DEFAULTS.LOCK_WAIT_WRITE_MS);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const rawTenants = props.getProperty(BASE_SYS_KEYS.TENANTS);
+    const tenantsMap: Record<string, BaseTenantRecord> = rawTenants
+      ? (JSON.parse(rawTenants) as Record<string, BaseTenantRecord>)
+      : {};
 
-  if (!tenantsMap[key]) {
-    throw new GasAppError(BASE_ERRORS.ERR_BASE_STORAGE_NOT_FOUND, `找不到指定租戶: ${key}`);
+    if (!tenantsMap[key]) {
+      throw new GasAppError(BASE_ERRORS.ERR_BASE_STORAGE_NOT_FOUND, `找不到指定租戶: ${key}`);
+    }
+
+    tenantsMap[key].status = newStatus;
+    tenantsMap[key].statusUpdatedAt = new Date().toISOString();
+    const serialized = JSON.stringify(tenantsMap);
+    assertPropertyWithinLimit(BASE_SYS_KEYS.TENANTS, serialized);
+    props.setProperty(BASE_SYS_KEYS.TENANTS, serialized);
+  } finally {
+    scriptLock.releaseLock();
   }
-
-  tenantsMap[key].status = newStatus;
-  tenantsMap[key].statusUpdatedAt = new Date().toISOString();
-  props.setProperty(BASE_SYS_KEYS.TENANTS, JSON.stringify(tenantsMap));
 
   baseAppendAuditLog(orgType, tenantId, {
     action: 'SET_TENANT_STATUS',

@@ -107,4 +107,16 @@ describe('base/auth-token & auth-device-2fa', () => {
     expect(locked.code).toBe(BASE_ERRORS.ERR_BASE_AUTH_RECOVERY_RATE_LIMIT);
     expect(env.sentEmails.some((m) => m.subject.includes('高權限救援碼異常嘗試警告'))).toBe(true);
   });
+
+  it('OTP 寄信失敗時應自動回滾 60 秒冷卻與挑戰鍵，避免使用者未收到信卻遭鎖定', () => {
+    const email = 'retry-editor@example.com';
+    env.setMailSendError(new Error('Transient MailApp failure'));
+    expect(() => baseSendEditorEmailOtp(email, 'dev-retry')).toThrow(/Transient MailApp failure/);
+
+    // 寄信恢復後可立即重送，不受 60 秒冷卻阻擋
+    env.setMailSendError(null);
+    const retryRes = baseSendEditorEmailOtp(email, 'dev-retry');
+    expect(retryRes.ok).toBe(true);
+    expect(env.sentEmails.length).toBe(1);
+  });
 });

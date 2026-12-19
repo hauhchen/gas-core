@@ -31,7 +31,8 @@ export function baseIncrementMetric(
   const key = buildMetricCacheKey(orgType, tenantId, dateStr, metricName);
   const current = Number(cache.get(key) || '0');
   const next = current + Number(delta || 1);
-  cache.put(key, String(next), BASE_DEFAULTS.ANALYTICS_BUCKET_TTL_SEC);
+  const ttlSec = Math.min(BASE_DEFAULTS.ANALYTICS_BUCKET_TTL_SEC, BASE_DEFAULTS.CACHE_MAX_TTL_SEC);
+  cache.put(key, String(next), ttlSec);
   return next;
 }
 

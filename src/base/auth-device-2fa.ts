@@ -24,7 +24,7 @@ import {
 } from './rate-limit';
 import { baseReadSystemJson, baseWriteSystemJsonNoLock } from './storage';
 
-export const BASE_APPROVED_DEVICES_FILE = 'approved-devices.json';
+export const BASE_APPROVED_DEVICES_FILE = BASE_DEFAULTS.APPROVED_DEVICES_FILE;
 
 /** 組裝未通過設備綁定驗證之標準回應 */
 function buildDeviceUnboundResult(isPrivileged: boolean, message: string): BaseDeviceVerifyResult {
@@ -139,103 +139,106 @@ export function baseRegisterApprovedDevice(
   return { deviceId: cleanDeviceId, deviceToken: newToken, expiresAt };
 }
 
-/** 寄發 EDITOR 新設備 6 位數安全 Email OTP（透過共用 rate-limit 保護冷卻、日限與寄信緊急水位） */
+/** 寄發 EDITOR 新設備 6 位數安全 Email OTP（短鎖原子控管冷卻與日限，寄信失敗自動回滾冷卻） */
 export function baseSendEditorEmailOtp(email: string, deviceId?: string): BaseActionResult {
   const cleanEmail = email.toLowerCase().trim();
   const cache = CacheService.getScriptCache();
-
-  const cooldownCheck = baseCheckRateLimit({
+  const cooldownOpts = {
     scope: 'otp_cooldown',
     orgType: 'sys',
     tenantId: 'otp',
     actorKey: cleanEmail,
-    window: 'fixed',
+    window: 'fixed' as const,
     maxCount: 1,
     windowSec: BASE_DEFAULTS.OTP_COOLDOWN_SEC,
-  });
-  if (!cooldownCheck.allowed) {
-    return {
-      ok: false,
-      code: BASE_ERRORS.ERR_BASE_AUTH_OTP_RATE_LIMIT,
-      message: '驗證碼發送過於頻繁，請於 60 秒後再試',
-    };
-  }
-
-  const dailyCheck = baseCheckRateLimit({
-    scope: 'otp_daily',
-    orgType: 'sys',
-    tenantId: 'otp',
-    actorKey: cleanEmail,
-    window: 'day',
-    maxCount: BASE_DEFAULTS.OTP_DAILY_USER_LIMIT,
-  });
-  if (!dailyCheck.allowed) {
-    return {
-      ok: false,
-      code: BASE_ERRORS.ERR_BASE_AUTH_OTP_RATE_LIMIT,
-      message: '今日 Email 驗證碼發送次數已達上限 (5 次)，請聯繫管理員協助',
-    };
-  }
-
-  if (MailApp.getRemainingDailyQuota() <= BASE_DEFAULTS.MAIL_EMERGENCY_RESERVE) {
-    return {
-      ok: false,
-      code: BASE_ERRORS.ERR_BASE_MAIL_QUOTA_RESERVED,
-      message: '系統今日寄信配額已進入緊急保留水位，請聯繫管理員直接核准設備',
-    };
-  }
-
-  const otpDigest = Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA_256,
-    `${Utilities.getUuid()}:${Utilities.getUuid()}:${Date.now()}`,
-    Utilities.Charset.UTF_8
-  );
-  const randInt =
-    (((otpDigest[0] & 0xff) << 24) |
-      ((otpDigest[1] & 0xff) << 16) |
-      ((otpDigest[2] & 0xff) << 8) |
-      (otpDigest[3] & 0xff)) >>>
-    0;
-  const otpCode = String(100000 + (randInt % 900000));
-
-  const otpChallengeKey = baseBuildCacheKey('OTP', 'sys', cleanEmail, `challenge_${deviceId || 'default'}`);
-  const challengeData: BaseOtpChallengeRecord = {
-    codeHash: baseHashSha256Hex(otpCode),
-    attempts: 0,
-    expiresAt: Date.now() + BASE_DEFAULTS.OTP_TTL_SEC * 1000,
   };
-
-  cache.put(otpChallengeKey, JSON.stringify(challengeData), BASE_DEFAULTS.OTP_TTL_SEC);
-  baseConsumeRateLimit({
-    scope: 'otp_cooldown',
-    orgType: 'sys',
-    tenantId: 'otp',
-    actorKey: cleanEmail,
-    window: 'fixed',
-    maxCount: 1,
-    windowSec: BASE_DEFAULTS.OTP_COOLDOWN_SEC,
-  });
-  baseConsumeRateLimit({
+  const dailyOpts = {
     scope: 'otp_daily',
     orgType: 'sys',
     tenantId: 'otp',
     actorKey: cleanEmail,
-    window: 'day',
+    window: 'day' as const,
     maxCount: BASE_DEFAULTS.OTP_DAILY_USER_LIMIT,
-  });
+  };
+  const otpChallengeKey = baseBuildCacheKey('OTP', 'sys', cleanEmail, `challenge_${deviceId || 'default'}`);
+  let otpCode = '';
 
-  MailApp.sendEmail({
-    to: cleanEmail,
-    subject: `[系統安全驗證] 新設備登入 6 位數驗證碼：${otpCode}`,
-    body:
-      `您好，\n\n偵測到您的帳號正在新設備上登入後台編輯系統。\n您的 6 位數安全驗證碼為：${otpCode}` +
-      '\n\n請於 3 分鐘內輸入完成驗證（最多可嘗試 3 次）。若非本人操作，請立即通知系統管理員。',
-  });
+  const scriptLock = LockService.getScriptLock();
+  if (!scriptLock.tryLock(BASE_DEFAULTS.LOCK_WAIT_SHORT_MS)) {
+    return {
+      ok: false,
+      code: BASE_ERRORS.ERR_BASE_LOCK_CONFLICT,
+      message: '系統驗證服務忙碌中，請稍後再試',
+    };
+  }
+
+  try {
+    if (!baseCheckRateLimit(cooldownOpts).allowed) {
+      return {
+        ok: false,
+        code: BASE_ERRORS.ERR_BASE_AUTH_OTP_RATE_LIMIT,
+        message: '驗證碼發送過於頻繁，請於 60 秒後再試',
+      };
+    }
+    if (!baseCheckRateLimit(dailyOpts).allowed) {
+      return {
+        ok: false,
+        code: BASE_ERRORS.ERR_BASE_AUTH_OTP_RATE_LIMIT,
+        message: '今日 Email 驗證碼發送次數已達上限 (5 次)，請聯繫管理員協助',
+      };
+    }
+    if (MailApp.getRemainingDailyQuota() <= BASE_DEFAULTS.MAIL_EMERGENCY_RESERVE) {
+      return {
+        ok: false,
+        code: BASE_ERRORS.ERR_BASE_MAIL_QUOTA_RESERVED,
+        message: '系統今日寄信配額已進入緊急保留水位，請聯繫管理員直接核准設備',
+      };
+    }
+
+    const otpDigest = Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256,
+      `${Utilities.getUuid()}:${Utilities.getUuid()}:${Date.now()}`,
+      Utilities.Charset.UTF_8
+    );
+    const randInt =
+      (((otpDigest[0] & 0xff) << 24) |
+        ((otpDigest[1] & 0xff) << 16) |
+        ((otpDigest[2] & 0xff) << 8) |
+        (otpDigest[3] & 0xff)) >>>
+      0;
+    otpCode = String(100000 + (randInt % 900000));
+
+    const challengeData: BaseOtpChallengeRecord = {
+      codeHash: baseHashSha256Hex(otpCode),
+      attempts: 0,
+      expiresAt: Date.now() + BASE_DEFAULTS.OTP_TTL_SEC * 1000,
+    };
+
+    cache.put(otpChallengeKey, JSON.stringify(challengeData), BASE_DEFAULTS.OTP_TTL_SEC);
+    baseConsumeRateLimit(cooldownOpts);
+    baseConsumeRateLimit(dailyOpts);
+  } finally {
+    scriptLock.releaseLock();
+  }
+
+  try {
+    MailApp.sendEmail({
+      to: cleanEmail,
+      subject: `[系統安全驗證] 新設備登入 6 位數驗證碼：${otpCode}`,
+      body:
+        `您好，\n\n偵測到您的帳號正在新設備上登入後台編輯系統。\n您的 6 位數安全驗證碼為：${otpCode}` +
+        '\n\n請於 3 分鐘內輸入完成驗證（最多可嘗試 3 次）。若非本人操作，請立即通知系統管理員。',
+    });
+  } catch (err: unknown) {
+    cache.remove(otpChallengeKey);
+    baseResetRateCounter(cooldownOpts);
+    throw err;
+  }
 
   return { ok: true, code: BASE_ERRORS.OK, message: `6 位數驗證碼已寄送至 ${cleanEmail}` };
 }
 
-/** 驗證 Email OTP 並綁定設備（維持剩餘 TTL 不延長、上限 3 次即作廢） */
+/** 驗證 Email OTP 並綁定設備（短鎖防併發重放、維持剩餘 TTL 不延長、上限 3 次即作廢） */
 export function baseVerifyEditorEmailOtp(
   email: string,
   deviceId: string | undefined,
@@ -246,47 +249,62 @@ export function baseVerifyEditorEmailOtp(
   const cleanEmail = email.toLowerCase().trim();
   const cache = CacheService.getScriptCache();
   const otpChallengeKey = baseBuildCacheKey('OTP', 'sys', cleanEmail, `challenge_${deviceId || 'default'}`);
-  const raw = cache.get(otpChallengeKey);
 
-  if (!raw) {
+  const scriptLock = LockService.getScriptLock();
+  if (!scriptLock.tryLock(BASE_DEFAULTS.LOCK_WAIT_SHORT_MS)) {
     return {
       ok: false,
-      code: BASE_ERRORS.ERR_BASE_AUTH_OTP_INVALID,
+      code: BASE_ERRORS.ERR_BASE_LOCK_CONFLICT,
       data: null,
-      message: '驗證碼已過期或尚未發送，請重新取得驗證碼',
+      message: '系統驗證服務忙碌中，請稍後再試',
     };
   }
 
-  const challenge = JSON.parse(raw) as BaseOtpChallengeRecord;
-  const nowMs = Date.now();
-  if (challenge.expiresAt <= nowMs || challenge.attempts >= BASE_DEFAULTS.OTP_MAX_ATTEMPTS) {
-    cache.remove(otpChallengeKey);
-    return {
-      ok: false,
-      code: BASE_ERRORS.ERR_BASE_AUTH_OTP_INVALID,
-      data: null,
-      message: '驗證碼已過期或錯誤次數已達上限，請重新發送',
-    };
-  }
-
-  const inputHash = baseHashSha256Hex(String(otpCode || '').trim());
-  if (!baseIsConstantTimeEqualStr(inputHash, challenge.codeHash)) {
-    challenge.attempts += 1;
-    const remainingSec = Math.max(1, Math.ceil((challenge.expiresAt - nowMs) / 1000));
-    if (challenge.attempts >= BASE_DEFAULTS.OTP_MAX_ATTEMPTS) {
-      cache.remove(otpChallengeKey);
-    } else {
-      cache.put(otpChallengeKey, JSON.stringify(challenge), remainingSec);
+  try {
+    const raw = cache.get(otpChallengeKey);
+    if (!raw) {
+      return {
+        ok: false,
+        code: BASE_ERRORS.ERR_BASE_AUTH_OTP_INVALID,
+        data: null,
+        message: '驗證碼已過期或尚未發送，請重新取得驗證碼',
+      };
     }
-    return {
-      ok: false,
-      code: BASE_ERRORS.ERR_BASE_AUTH_OTP_INVALID,
-      data: null,
-      message: `驗證碼錯誤 (剩餘嘗試次數: ${Math.max(0, BASE_DEFAULTS.OTP_MAX_ATTEMPTS - challenge.attempts)})`,
-    };
+
+    const challenge = JSON.parse(raw) as BaseOtpChallengeRecord;
+    const nowMs = Date.now();
+    if (challenge.expiresAt <= nowMs || challenge.attempts >= BASE_DEFAULTS.OTP_MAX_ATTEMPTS) {
+      cache.remove(otpChallengeKey);
+      return {
+        ok: false,
+        code: BASE_ERRORS.ERR_BASE_AUTH_OTP_INVALID,
+        data: null,
+        message: '驗證碼已過期或錯誤次數已達上限，請重新發送',
+      };
+    }
+
+    const inputHash = baseHashSha256Hex(String(otpCode || '').trim());
+    if (!baseIsConstantTimeEqualStr(inputHash, challenge.codeHash)) {
+      challenge.attempts += 1;
+      const remainingSec = Math.max(1, Math.ceil((challenge.expiresAt - nowMs) / 1000));
+      if (challenge.attempts >= BASE_DEFAULTS.OTP_MAX_ATTEMPTS) {
+        cache.remove(otpChallengeKey);
+      } else {
+        cache.put(otpChallengeKey, JSON.stringify(challenge), remainingSec);
+      }
+      return {
+        ok: false,
+        code: BASE_ERRORS.ERR_BASE_AUTH_OTP_INVALID,
+        data: null,
+        message: `驗證碼錯誤 (剩餘嘗試次數: ${Math.max(0, BASE_DEFAULTS.OTP_MAX_ATTEMPTS - challenge.attempts)})`,
+      };
+    }
+
+    cache.remove(otpChallengeKey);
+  } finally {
+    scriptLock.releaseLock();
   }
 
-  cache.remove(otpChallengeKey);
   const bound = baseRegisterApprovedDevice(cleanEmail, deviceId, stableFingerprintHash, deviceLabel);
   return { ok: true, code: BASE_ERRORS.OK, data: bound, message: '新設備 2FA 綁定成功（有效期 90 天）' };
 }

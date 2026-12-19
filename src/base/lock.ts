@@ -9,6 +9,27 @@ import type { BaseEditLockRecord, BaseLockCheckResult, BaseLockResult } from '..
 import { baseAppendAuditLog } from './audit-buffer';
 import { BASE_DEFAULTS, BASE_ERRORS, baseBuildCacheKey } from './config';
 
+/** 安全解析快取中的編輯鎖紀錄（遇毀損 JSON 自動清除該鍵防死鎖） */
+function parseCachedLock(
+  cache: GoogleAppsScript.Cache.Cache,
+  lockKey: string,
+  raw: string | null
+): BaseEditLockRecord | null {
+  if (!raw) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(raw) as BaseEditLockRecord;
+    if (parsed && typeof parsed === 'object' && typeof parsed.expiresAt === 'number') {
+      return parsed;
+    }
+  } catch {
+    // 毀損快取自動清除
+  }
+  cache.remove(lockKey);
+  return null;
+}
+
 /** 取得 90 秒編輯排他鎖（同帳號同設備可無感接管） */
 export function baseAcquireEditLock(
   orgType: string,
@@ -30,12 +51,11 @@ export function baseAcquireEditLock(
   try {
     const cache = CacheService.getScriptCache();
     const lockKey = baseBuildCacheKey('LOCK', orgType, tenantId, resourceKey);
-    const existingRaw = cache.get(lockKey);
+    const existing = parseCachedLock(cache, lockKey, cache.get(lockKey));
     const now = Date.now();
     const ttlMs = BASE_DEFAULTS.EDIT_LOCK_TTL_SEC * 1000;
 
-    if (existingRaw) {
-      const existing = JSON.parse(existingRaw) as BaseEditLockRecord;
+    if (existing) {
       const isSameHolder = existing.holderEmail === userEmail && existing.deviceId === deviceId;
 
       if (!isSameHolder && existing.expiresAt > now) {
@@ -90,11 +110,11 @@ export function baseRenewEditLock(
   try {
     const cache = CacheService.getScriptCache();
     const lockKey = baseBuildCacheKey('LOCK', orgType, tenantId, resourceKey);
-    const existingRaw = cache.get(lockKey);
+    const existing = parseCachedLock(cache, lockKey, cache.get(lockKey));
     const now = Date.now();
     const ttlMs = BASE_DEFAULTS.EDIT_LOCK_TTL_SEC * 1000;
 
-    if (!existingRaw) {
+    if (!existing) {
       const newLock: BaseEditLockRecord = {
         resourceKey,
         holderEmail: userEmail,
@@ -111,7 +131,6 @@ export function baseRenewEditLock(
       };
     }
 
-    const existing = JSON.parse(existingRaw) as BaseEditLockRecord;
     const isSameHolder = existing.holderEmail === userEmail && existing.deviceId === deviceId;
     if (!isSameHolder && existing.expiresAt > now) {
       return {
@@ -172,13 +191,12 @@ export function baseReleaseEditLock(
   try {
     const cache = CacheService.getScriptCache();
     const lockKey = baseBuildCacheKey('LOCK', orgType, tenantId, resourceKey);
-    const existingRaw = cache.get(lockKey);
+    const existing = parseCachedLock(cache, lockKey, cache.get(lockKey));
 
-    if (!existingRaw) {
+    if (!existing) {
       return { ok: true, code: BASE_ERRORS.OK, message: '編輯鎖已釋放' };
     }
 
-    const existing = JSON.parse(existingRaw) as BaseEditLockRecord;
     if (existing.holderEmail === userEmail && existing.deviceId === deviceId) {
       cache.remove(lockKey);
       return { ok: true, code: BASE_ERRORS.OK, message: '已主動釋放編輯鎖' };
@@ -204,13 +222,12 @@ export function baseCheckWriteLockPermission(
 ): BaseLockCheckResult {
   const cache = CacheService.getScriptCache();
   const lockKey = baseBuildCacheKey('LOCK', orgType, tenantId, resourceKey);
-  const existingRaw = cache.get(lockKey);
+  const existing = parseCachedLock(cache, lockKey, cache.get(lockKey));
 
-  if (!existingRaw) {
+  if (!existing) {
     return { allowed: true, holder: null };
   }
 
-  const existing = JSON.parse(existingRaw) as BaseEditLockRecord;
   if (existing.expiresAt <= Date.now()) {
     return { allowed: true, holder: null };
   }
@@ -245,8 +262,8 @@ export function baseForceOverrideLock(
   try {
     const cache = CacheService.getScriptCache();
     const lockKey = baseBuildCacheKey('LOCK', orgType, tenantId, resourceKey);
-    const previousRaw = cache.get(lockKey);
-    previousHolder = previousRaw ? (JSON.parse(previousRaw) as BaseEditLockRecord).holderEmail : 'none';
+    const previous = parseCachedLock(cache, lockKey, cache.get(lockKey));
+    previousHolder = previous ? previous.holderEmail : 'none';
 
     const now = Date.now();
     overrideLock = {

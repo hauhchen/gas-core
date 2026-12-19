@@ -3,6 +3,7 @@ import {
   BASE_DEFAULTS,
   BASE_ERRORS,
   BASE_ZONE_POLICIES,
+  baseGetVaultHistoryFolder,
   baseListHistorySnapshots,
   basePurgeExpiredTrashFiles,
   baseReadAuditLogs,
@@ -135,5 +136,16 @@ describe('base/storage, soft-delete & history-snapshot', () => {
     );
     expect(basePurgeExpiredTrashFiles('site', 'default', 30)).toBe(1);
     expect(env.listFolderFileNames(['site', 'default', '_vault', BASE_DEFAULTS.VAULT_TRASH_DIR]).length).toBe(0);
+  });
+
+  it('baseReadJson / baseWriteJson 應攔截非法檔名，且 drive-fs 暖機後查詢深層目錄應透過葉節點快取短路僅耗 1 次 getFolderById', () => {
+    expect(() => baseReadJson('site', 'default', 'data', '../secret.json')).toThrow(GasAppError);
+    expect(() => baseWriteJson('site', 'default', 'data', 'a/b.json', { x: 1 })).toThrow(GasAppError);
+
+    // 首次建立 _vault/_history 暖機快取
+    baseGetVaultHistoryFolder('site', 'default');
+    const beforeCalls = env.rpcCounts.getFolderById;
+    baseGetVaultHistoryFolder('site', 'default');
+    expect(env.rpcCounts.getFolderById - beforeCalls).toBe(1);
   });
 });

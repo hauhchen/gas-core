@@ -13,16 +13,18 @@ interface ResolvedRateBucket {
   ttlSec: number;
 }
 
-/** 依據視窗策略計算對應的 CacheService 鍵名與 TTL */
+/** 依據視窗策略計算對應的 CacheService 鍵名與 TTL（強制不超過 GAS 21600 秒硬上限） */
 function resolveRateBucket(options: BaseRateLimitOptions): ResolvedRateBucket {
   const safeActor = String(options.actorKey || 'anon').toLowerCase().trim();
   const safeScope = String(options.scope || 'default').toLowerCase().trim();
+  const clampCacheTtlSec = (sec: number): number =>
+    Math.min(BASE_DEFAULTS.CACHE_MAX_TTL_SEC, Math.max(1, Math.floor(sec)));
 
   if (options.window === 'hour') {
     const bucket = Utilities.formatDate(new Date(), BASE_DEFAULTS.TIMEZONE, 'yyyy-MM-dd-HH');
     return {
       cacheKey: baseBuildCacheKey('RATE', options.orgType, options.tenantId, `${safeScope}_${safeActor}_${bucket}`),
-      ttlSec: BASE_DEFAULTS.HOUR_BUCKET_TTL_SEC,
+      ttlSec: clampCacheTtlSec(BASE_DEFAULTS.HOUR_BUCKET_TTL_SEC),
     };
   }
 
@@ -30,13 +32,14 @@ function resolveRateBucket(options: BaseRateLimitOptions): ResolvedRateBucket {
     const bucket = Utilities.formatDate(new Date(), BASE_DEFAULTS.TIMEZONE, 'yyyy-MM-dd');
     return {
       cacheKey: baseBuildCacheKey('RATE', options.orgType, options.tenantId, `${safeScope}_${safeActor}_${bucket}`),
-      ttlSec: BASE_DEFAULTS.DAY_TTL_SEC,
+      // GAS CacheService 單鍵 TTL 硬上限為 21600 秒（6 小時），嚴禁傳入 86400 避免實機拋錯
+      ttlSec: BASE_DEFAULTS.CACHE_MAX_TTL_SEC,
     };
   }
 
   return {
     cacheKey: baseBuildCacheKey('RATE', options.orgType, options.tenantId, `${safeScope}_${safeActor}_fixed`),
-    ttlSec: Math.max(1, Number(options.windowSec || 60)),
+    ttlSec: clampCacheTtlSec(Number(options.windowSec || 60)),
   };
 }
 

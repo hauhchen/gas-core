@@ -47,4 +47,26 @@ describe('base/rate-limit', () => {
     baseResetRateCounter(opts);
     expect(baseCheckRateLimit(opts)).toEqual({ allowed: true, currentCount: 0, limit: 2, remaining: 2 });
   });
+
+  it('gas-mock 應嚴格強制 GAS CacheService (21600s/100KB/250鍵) 與 PropertiesService (9KB) 硬上限，且 rate-limit 自動 clamp 至 21600s', () => {
+    const cache = CacheService.getScriptCache();
+    expect(() => cache.put('k', 'v', 86400)).toThrow(/21600/);
+    expect(() => cache.put('k'.repeat(251), 'v', 60)).toThrow(/250/);
+    expect(() => cache.put('k', 'x'.repeat(101 * 1024), 60)).toThrow(/100KB/);
+
+    const props = PropertiesService.getScriptProperties();
+    expect(() => props.setProperty('big', 'x'.repeat(10 * 1024))).toThrow(/9KB/);
+
+    // 即使呼叫端傳入超過 21600 的 fixed windowSec，baseConsumeRateLimit 亦應自動 clamp 不拋錯
+    const clamped = baseConsumeRateLimit({
+      scope: 'oversized_ttl',
+      orgType: 'site',
+      tenantId: 'default',
+      actorKey: 'user@example.com',
+      window: 'fixed',
+      windowSec: 86400,
+      maxCount: 3,
+    });
+    expect(clamped.allowed).toBe(true);
+  });
 });

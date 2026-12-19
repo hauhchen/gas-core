@@ -96,4 +96,9 @@ describe('base/system-health, backup & ops-tools (purified primitives)', () => {
     expect(freshness.hoursSinceLastBeat).toBeGreaterThan(BASE_DEFAULTS.HEARTBEAT_STALE_HOURS);
     expect(env.sentEmails.some((m) => m.subject.includes('系統巡檢心跳逾時警告'))).toBe(true);
   });
+
+  it('baseCreateOrUpdateTenant 寫入租戶屬性超過 GAS 9KB 安全水位時應主動攔截拋出 GasAppError', () => {
+    const oversizedName = 'X'.repeat(BASE_DEFAULTS.PROPERTIES_MAX_VALUE_BYTES + 100);
+    expect(() => baseCreateOrUpdateTenant('site', 'huge', oversizedName, 'owner@example.com')).toThrow(/9KB/);
+  });
 });

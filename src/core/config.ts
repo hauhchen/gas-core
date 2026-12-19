@@ -8,7 +8,7 @@
 import type { CoreUserRole } from '../types/core';
 
 export const CORE_DEFAULTS = Object.freeze({
-  VERSION: '1.0.0',
+  VERSION: '1.1.0',
   ORG_NAMESPACE: 'site',
   DEFAULT_SITE_PATH: 'default',
   DEFAULT_LANG: 'zh-TW',

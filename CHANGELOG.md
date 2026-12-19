@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+---
+
+## [1.1.0] - 2026-12-20
+
 ### Added
 - 新增零依賴 GAS Web App 實機煙霧測試腳本 `tests/e2e/gas-webapp-smoke.mjs`（`npm run test:e2e`）與單元驗證 `tests/unit/build/e2e-smoke.test.ts`，並更新部署檢核清單 `docs/guides/05-deployment-checklist.md`。
 - 新增 `tests/helpers/gas-mock.ts` 真實 GAS 平台硬限制斷言（`CacheService.put` 21,600 秒 / 250 字元鍵 / 100KB 值；`PropertiesService.setProperty` 9KB 單值 / 500KB 總量）。

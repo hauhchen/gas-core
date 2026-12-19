@@ -13,7 +13,7 @@
     "ops:decrypt": "gas-core-decrypt"
   },
   "dependencies": {
-    "gas-core": "git+https://github.com/hauhchen/gas-core.git#v1.0.0"
+    "gas-core": "git+https://github.com/hauhchen/gas-core.git#v1.1.0"
   },
   "devDependencies": {
     "@google/clasp": "^2.4.2",

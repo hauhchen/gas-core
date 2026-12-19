@@ -15,7 +15,7 @@ import type {
 } from '../types/base';
 
 export const BASE_DEFAULTS = Object.freeze({
-  VERSION: '1.0.0',
+  VERSION: '1.1.0',
   TIMEZONE: 'Asia/Taipei',
   DEFAULT_ROOT_FOLDER_NAME: 'G-Base-Root',
   SYSTEM_DIR_NAME: '_base-system',

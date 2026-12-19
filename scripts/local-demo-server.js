@@ -544,7 +544,7 @@ async function createDemoEngine(options = {}) {
         code: 'OK',
         message: '離線沙盒與示範資料已重置為初始狀態',
         data: summary,
-        meta: { serverTime: new Date().toISOString(), role: 'OWNER', readOnlyMode: false, version: '1.0.0-demo' },
+        meta: { serverTime: new Date().toISOString(), role: 'OWNER', readOnlyMode: false, version: '1.1.0-demo' },
       };
     }
 

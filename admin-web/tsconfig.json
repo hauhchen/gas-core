@@ -15,6 +15,7 @@
   },
   "include": [
     "./**/*.ts",
-    "../examples/admin-web-demo/**/*.ts"
+    "../examples/admin-web-demo/**/*.ts",
+    "../demo/**/*.ts"
   ]
 }

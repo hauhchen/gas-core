@@ -1,22 +1,30 @@
 #!/usr/bin/env node
 /**
- * admin-web/ 靜態建置腳本（預設不啟用 PWA；加 --pwa 時於建置期自動注入 manifest.webmanifest 與只快取 GET 靜態檔之 sw.js）
+ * admin-web/ 靜態建置腳本（支援自訂 --entry / --outDir / --html；預設不啟用 PWA，加 --pwa 時於建置期注入 manifest 與 GET-only sw.js）
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { build as esbuild } from 'esbuild';
 
-const args = new Set(process.argv.slice(2));
-const enablePwa = args.has('--pwa');
+const rawArgs = process.argv.slice(2);
+const enablePwa = rawArgs.includes('--pwa');
+const optMap = rawArgs.reduce((acc, arg) => {
+  const m = arg.match(/^--([^=]+)=(.*)$/);
+  if (m) acc[m[1]] = m[2];
+  return acc;
+}, {});
+
 const rootDir = process.cwd();
-const outDir = path.resolve(rootDir, 'dist/admin-web');
+const entryPath = path.resolve(rootDir, optMap.entry || 'examples/admin-web-demo/main.ts');
+const htmlPath = path.resolve(rootDir, optMap.html || 'examples/admin-web-demo/index.html');
+const outDir = path.resolve(rootDir, optMap.outDir || 'dist/admin-web');
 
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 
 await esbuild({
-  entryPoints: [path.resolve(rootDir, 'examples/admin-web-demo/main.ts')],
+  entryPoints: [entryPath],
   outfile: path.resolve(outDir, 'bundle.js'),
   bundle: true,
   format: 'esm',
@@ -29,7 +37,7 @@ for (const cssFile of ['base.css', 'theme-light.css', 'theme-dark.css']) {
   fs.copyFileSync(path.resolve(rootDir, 'admin-web/themes', cssFile), path.resolve(outDir, cssFile));
 }
 
-let html = fs.readFileSync(path.resolve(rootDir, 'examples/admin-web-demo/index.html'), 'utf8');
+let html = fs.readFileSync(htmlPath, 'utf8');
 
 if (enablePwa) {
   const hash = crypto

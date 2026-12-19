@@ -1,7 +1,7 @@
 # Admin Web Framework 規格書（v1.2）
 
 > 定位：建立於 `gas-core` 倉庫中的零執行期依賴、純 TypeScript、Theme CSS 視覺解耦、Layout 可抽換且規則驅動（Server-Driven UI / SDUI）的 Admin SPA 薄框架。  
-> 備註：本規格為正式 TypeScript 框架目標架構；既有 `demo/` 為本倉零建置離線示範外殼（搭配 `npm run ops:demo`）。
+> 備註：`demo/` 與 `npm run ops:demo` 已整合採用本框架（`HttpAdapter` 串接真實 `gas-core` 31 個內建 Action）。
 
 ## 1. 目錄架構與職責邊界
 
@@ -28,14 +28,15 @@ gas-core/
 │   ├── pages/                  # 業務頁面宣告（*.spec.ts 純宣告＋純函式驗證，僅依賴 types.ts）
 │   └── pwa/                    # [僅 --pwa 打包期讀取] manifest 範本與圖示素材，平時開發不載入
 ├── scripts/
-│   └── build-admin-web.mjs     # [規劃] 雙軌＋可選 --pwa 打包腳本（與後端 build-lib.mjs 解耦）
+│   ├── build-admin-web.mjs     # 雙軌＋可選 --pwa 打包腳本（支援 --entry / --outDir / --html，與 build-lib.mjs 解耦）
+│   └── local-demo-server.js    # 本機離線橋接伺服器（載入真實 gas-core 31 Actions 並服務 dist/demo/）
 ├── docs/
 │   ├── 00-INDEX.md
 │   ├── ADMIN_WEB_FRAMEWORK.md
 │   └── AGY_PROMPTS.md
-├── demo/                       # 既有零建置離線示範頁（搭配 npm run ops:demo，與 admin-web 互不衝突）
+├── demo/                       # admin-web/ ✕ 真實 gas-core 離線整合展示入口（搭配 build:demo ＋ ops:demo）
 └── examples/
-    └── admin-web-demo/         # 本機 MockAdapter 展示與驗證範例
+    └── admin-web-demo/         # 本機 MockAdapter 純前端展示與 --pwa 驗證範例
 ```
 
 ### 1.1 `admin-web/` AI-First 單向依賴、標頭與命名契約

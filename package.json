@@ -41,6 +41,7 @@
   },
   "files": [
     "dist/lib",
+    "demo",
     "scripts/decrypt-backup.js",
     "scripts/local-demo-server.js",
     "README.md",
@@ -60,6 +61,7 @@
     "build:gas": "node dist/lib/build/cli.mjs --entry=src/standalone.ts --outDir=dist/gas",
     "build:web": "node scripts/build-admin-web.mjs",
     "build:web:pwa": "node scripts/build-admin-web.mjs --pwa",
+    "build:demo": "node scripts/build-admin-web.mjs --entry=demo/main.ts --outDir=dist/demo --html=demo/index.html",
     "build": "npm run build:lib && npm run build:gas",
     "prepare": "npm run build:lib",
     "check": "npm run lint:gas && npm run lint:admin && npm run lint:docs && npm run typecheck && npm run test:unit && npm run build:lib && npm run build:gas",

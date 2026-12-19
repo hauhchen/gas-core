@@ -8,6 +8,7 @@
 export * from './analytics';
 export * from './app-factory';
 export * from './audit-history';
+export * from './auth-devices';
 export * from './authz';
 export * from './built-in-actions';
 export * from './config';

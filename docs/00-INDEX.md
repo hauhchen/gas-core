@@ -25,8 +25,8 @@
 | `docs/specs/01-architecture.md` | 全系統總覽 | `gas-core` 套件拓撲、單向依賴、5 大輕量設計模式、`POST text/plain` 協定與 Drive 四分法 | 了解系統全貌、模組邊界、請求信封或 Drive 路徑時 |
 | `docs/specs/02-base-primitives.md` | `src/base/` `[API 速查 SSOT]` | Tier 1 公開原語與策略表完整清單 | 查詢 `base*` 函式名稱與可用原語時 |
 | `docs/specs/02-base-design.md` | `src/base/` `[設計與 DAG SSOT]` | Tier 1 切分鐵則、22 檔無環 DAG、Runtime vs Audit Log、WAL＋Sheet 冷熱歸檔與資安設計 | 理解 `base` 設計脈絡、修改底座或 AI Code Review 時 |
-| `docs/specs/03-core-governance.md` | `src/core/` `[契約與 API SSOT]` | `createGasApp`、6 步 Middleware 詳表、28 個 Action、`coreMutateSsot`、`scheduler.ts` 與 `CoreLifecycleHooks` | 註冊 Action、擴充 Middleware、查核心 API 或實作鉤子時 |
-| `docs/specs/03-core-design.md` | `src/core/` `[設計與 DAG SSOT]` | `Zero-GAS-IO-in-Core`、15 檔無環 DAG、2FA 防死鎖、11 保留命名空間與編輯鎖安全不變量 | 理解 `core` 安全動機、修改治理引擎或 AI Code Review 時 |
+| `docs/specs/03-core-governance.md` | `src/core/` `[契約與 API SSOT]` | `createGasApp`、6 步 Middleware 詳表、31 個 Action、`coreMutateSsot`、`scheduler.ts` 與 `CoreLifecycleHooks` | 註冊 Action、擴充 Middleware、查核心 API 或實作鉤子時 |
+| `docs/specs/03-core-design.md` | `src/core/` `[設計與 DAG SSOT]` | `Zero-GAS-IO-in-Core`、16 檔無環 DAG、2FA 防死鎖、11 保留命名空間與編輯鎖安全不變量 | 理解 `core` 安全動機、修改治理引擎或 AI Code Review 時 |
 | `docs/specs/04-build-and-packaging.md` | `src/build/` | `esbuild` + `esbuild-gas-plugin`、`gas-core` ESM 匯出、Git `prepare` 編譯、CLI 與 5 大 GAS 入口驗證 | 調整建置流程、打包設定或排查 GAS 入口宣告問題時 |
 | `docs/specs/05-naming-conventions.md` | 全系統命名契約 | ESM AI-First 命名詳表（檔名、函式前綴、標準動詞庫、單位後綴、錯誤碼與 4 欄契約標頭） | 新增檔案、公開 API、常數、型別或錯誤碼時 |
 

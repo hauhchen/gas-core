@@ -1,36 +1,25 @@
 /**
  * @layer core
- * @responsibility 5 級 RBAC 角色授權、加密白名單管理、最後一位 ACTIVE OWNER 保護與 auth.* 2FA 設備綁定閉環
- * @sideEffects base/storage, base/auth-device-2fa, base/audit-buffer, base/ops-tools
- * @invariants 系統必至少保留 1 位 ACTIVE OWNER；僅 OWNER 可指派或修改 OWNER；高權限角色禁用 Email OTP；零直接 GAS API 呼叫
+ * @responsibility 5 級 RBAC 角色授權、加密白名單完整 CRUD（查詢／新增更新／移除）與最後一位 ACTIVE OWNER 保護
+ * @sideEffects base/storage, base/audit-buffer, base/ops-tools
+ * @invariants 系統必至少保留 1 位 ACTIVE OWNER；僅 OWNER 可指派、修改或移除 OWNER；零直接 GAS API 呼叫
  */
 
 import { baseAppendAuditLog } from '../base/audit-buffer';
-import {
-  baseRegisterApprovedDevice,
-  baseRevokeDevice,
-  baseSendEditorEmailOtp,
-  baseUnlockAdminWithRecoveryCode,
-  baseVerifyBoundDevice,
-  baseVerifyEditorEmailOtp,
-} from '../base/auth-device-2fa';
-import { BASE_ERRORS } from '../base/config';
 import { baseGetEffectiveUserEmail } from '../base/ops-tools';
 import { baseReadJson, baseWriteJson } from '../base/storage';
 import type {
-  BaseActionResult,
-  BaseAuthContext,
-  BaseDeviceRegistrationResult,
-} from '../types/base';
-import type {
   CoreAccountStatus,
-  CoreAuthStatusResult,
   CoreLifecycleHooks,
   CoreRequestContext,
   CoreResolvedUserAccess,
   CoreUserRole,
   CoreWhitelistEntry,
+  CoreWhitelistListFilter,
+  CoreWhitelistListResult,
+  CoreWhitelistRemoveResult,
   CoreWhitelistStore,
+  CoreWhitelistUserView,
 } from '../types/core';
 import { GasAppError } from '../types/error';
 import { CORE_DEFAULTS, CORE_ERRORS, CORE_ROLE_LEVELS } from './config';
@@ -66,6 +55,29 @@ function loadWhitelistWithMeta(sitePath: string): { store: CoreWhitelistStore; l
   return { store: seedStore, lastUpdated: null };
 }
 
+/** 依到期時間計算白名單成員即時有效狀態 */
+function resolveEffectiveAccountStatus(entry: CoreWhitelistEntry, nowMs: number): CoreAccountStatus {
+  if (entry.status === 'ACTIVE' && entry.expiresAt) {
+    const expMs = Date.parse(entry.expiresAt);
+    if (!Number.isNaN(expMs) && expMs <= nowMs) {
+      return 'EXPIRED';
+    }
+  }
+  return entry.status;
+}
+
+/** 查詢單一使用者於指定站台之白名單紀錄（供核心模組跨層核驗與顯示識別） */
+export function coreGetWhitelistUserEntry(sitePath: string, email: string | null): CoreWhitelistEntry | null {
+  if (!email) {
+    return null;
+  }
+  const cleanEmail = email.toLowerCase().trim();
+  if (!cleanEmail) {
+    return null;
+  }
+  return loadWhitelistWithMeta(sitePath).store.users[cleanEmail] || null;
+}
+
 /** 解析使用者在指定站台的角色與帳號狀態（支援強型別 hooks.onResolveUserRole 動態覆寫） */
 export function coreResolveUserRoleAndStatus(
   sitePath: string,
@@ -81,14 +93,7 @@ export function coreResolveUserRoleAndStatus(
   const entry = store.users[cleanEmail] || null;
 
   let resolvedRole: CoreUserRole = entry ? entry.role : 'GUEST';
-  let resolvedStatus: CoreAccountStatus = entry ? entry.status : 'ACTIVE';
-
-  if (entry && entry.expiresAt && resolvedStatus === 'ACTIVE') {
-    const expMs = Date.parse(entry.expiresAt);
-    if (!Number.isNaN(expMs) && expMs <= Date.now()) {
-      resolvedStatus = 'EXPIRED';
-    }
-  }
+  const resolvedStatus: CoreAccountStatus = entry ? resolveEffectiveAccountStatus(entry, Date.now()) : 'ACTIVE';
 
   if (hooks?.onResolveUserRole) {
     const customRole = hooks.onResolveUserRole(cleanEmail, sitePath);
@@ -132,7 +137,60 @@ export function coreAssertMinRole(
   }
 }
 
-/** 更新白名單成員（內建最後一位 ACTIVE OWNER 防呆保護與高權限階層限制） */
+/** 查詢站台加密白名單成員清單（ADMIN 以上，支援 role / status / keyword 篩選並回傳即時 effectiveStatus） */
+export function coreListWhitelistUsers(
+  ctx: CoreRequestContext,
+  filter?: CoreWhitelistListFilter
+): CoreWhitelistListResult {
+  coreAssertMinRole(ctx, 'ADMIN');
+
+  const { store } = loadWhitelistWithMeta(ctx.sitePath);
+  const nowMs = Date.now();
+  const roleFilter = filter?.role;
+  const statusFilter = filter?.status;
+  const keyword = typeof filter?.keyword === 'string' ? filter.keyword.trim().toLowerCase() : '';
+
+  const users: CoreWhitelistUserView[] = Object.keys(store.users)
+    .map((key) => {
+      const entry = store.users[key];
+      return {
+        ...entry,
+        effectiveStatus: resolveEffectiveAccountStatus(entry, nowMs),
+      };
+    })
+    .filter((item) => {
+      if (roleFilter && item.role !== roleFilter) {
+        return false;
+      }
+      if (statusFilter && item.effectiveStatus !== statusFilter) {
+        return false;
+      }
+      if (keyword) {
+        const haystack = [item.email, item.name || '', item.externalRef || '', item.note || '']
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(keyword)) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const roleDiff = (CORE_ROLE_LEVELS[b.role] || 0) - (CORE_ROLE_LEVELS[a.role] || 0);
+      if (roleDiff !== 0) {
+        return roleDiff;
+      }
+      return a.email.localeCompare(b.email);
+    });
+
+  return {
+    users,
+    total: users.length,
+    updatedAt: store.updatedAt,
+  };
+}
+
+/** 更新或新增白名單成員（內建最後一位 ACTIVE OWNER 防呆保護、高權限階層限制與選用 externalRef 關聯鍵） */
 export function coreUpsertWhitelistUser(
   ctx: CoreRequestContext,
   targetEntry: {
@@ -141,6 +199,8 @@ export function coreUpsertWhitelistUser(
     role: CoreUserRole;
     status?: CoreAccountStatus;
     expiresAt?: string | null;
+    externalRef?: string;
+    note?: string;
   }
 ): CoreWhitelistEntry {
   if (ctx.readOnlyMode) {
@@ -168,12 +228,23 @@ export function coreUpsertWhitelistUser(
   }
 
   const nextStatus: CoreAccountStatus = targetEntry.status || 'ACTIVE';
+  const nextExternalRef =
+    targetEntry.externalRef !== undefined
+      ? String(targetEntry.externalRef).trim().slice(0, 128) || undefined
+      : existing?.externalRef;
+  const nextNote =
+    targetEntry.note !== undefined
+      ? String(targetEntry.note).trim().slice(0, 300) || undefined
+      : existing?.note;
+
   const nextRecord: CoreWhitelistEntry = {
     email: cleanEmail,
-    name: targetEntry.name || (existing ? existing.name : ''),
+    name: targetEntry.name !== undefined ? String(targetEntry.name).trim() : existing ? existing.name : '',
     role: targetEntry.role,
     status: nextStatus,
     expiresAt: targetEntry.expiresAt !== undefined ? targetEntry.expiresAt : null,
+    ...(nextExternalRef !== undefined ? { externalRef: nextExternalRef } : {}),
+    ...(nextNote !== undefined ? { note: nextNote } : {}),
     updatedAt: new Date().toISOString(),
     updatedBy: ctx.identity ? ctx.identity.email : 'system',
   };
@@ -208,186 +279,68 @@ export function coreUpsertWhitelistUser(
     targetEmail: cleanEmail,
     role: nextRecord.role,
     status: nextRecord.status,
+    ...(nextExternalRef ? { externalRef: nextExternalRef } : {}),
   });
 
   return nextRecord;
 }
 
-/** 查詢當前登入者之角色、帳號狀態與設備 2FA 綁定狀態（auth.status） */
-export function coreGetAuthStatus(
+/** 移除白名單成員（ADMIN 以上；僅 OWNER 可移除 OWNER，且強制保護最後一位 ACTIVE OWNER） */
+export function coreRemoveWhitelistUser(
   ctx: CoreRequestContext,
-  auth: BaseAuthContext,
-  payload: Record<string, unknown>
-): CoreAuthStatusResult {
-  const isPrivilegedRole = CORE_ROLE_LEVELS[ctx.role] >= CORE_ROLE_LEVELS.EDITOR;
-  let deviceBound = !isPrivilegedRole;
-  let requiresAdminApproval = false;
-
-  if (isPrivilegedRole && ctx.identity) {
-    const check = baseVerifyBoundDevice(
-      ctx.identity.email,
-      ctx.role,
-      ctx.identity.deviceId || auth.deviceId,
-      String(payload.deviceToken || auth.deviceToken || '') || undefined,
-      String(payload.stableFingerprintHash || auth.stableFingerprintHash || '') || undefined
-    );
-    deviceBound = check.ok;
-    requiresAdminApproval = check.requiresAdminApproval;
+  email: string
+): CoreWhitelistRemoveResult {
+  if (ctx.readOnlyMode) {
+    throw new GasAppError(CORE_ERRORS.ERR_CORE_READ_ONLY_MODE, '系統目前處於唯讀維護模式，已暫停移除白名單');
   }
-
-  return {
-    authenticated: Boolean(ctx.identity),
-    email: ctx.identity ? ctx.identity.email : null,
-    role: ctx.role,
-    accountStatus: ctx.accountStatus,
-    deviceBound,
-    requiresAdminApproval,
-  };
-}
-
-/** EDITOR 專屬：發送新設備 6 位數 Email OTP 驗證碼（auth.sendOtp） */
-export function coreSendEditorOtp(
-  ctx: CoreRequestContext,
-  payload: Record<string, unknown>
-): BaseActionResult {
-  coreAssertMinRole(ctx, 'EDITOR');
-  if (ctx.role === 'ADMIN' || ctx.role === 'OWNER') {
-    throw new GasAppError(
-      BASE_ERRORS.ERR_BASE_AUTH_ADMIN_APPROVAL_REQUIRED,
-      '高權限角色須透過已綁定設備核准或離線救援碼解鎖，不適用 Email OTP'
-    );
-  }
-  if (!ctx.identity) {
-    throw new GasAppError(BASE_ERRORS.ERR_BASE_AUTH_UNAUTHORIZED, '缺少登入身分');
-  }
-  const deviceId = String(payload.deviceId || ctx.identity.deviceId || '') || undefined;
-  const res = baseSendEditorEmailOtp(ctx.identity.email, deviceId);
-  if (!res.ok) {
-    throw new GasAppError(res.code, res.message);
-  }
-  return res;
-}
-
-/** EDITOR 專屬：驗證 Email OTP 並完成設備 2FA 綁定（auth.verifyOtp） */
-export function coreVerifyEditorOtp(
-  ctx: CoreRequestContext,
-  payload: Record<string, unknown>
-): BaseDeviceRegistrationResult {
-  coreAssertMinRole(ctx, 'EDITOR');
-  if (ctx.role === 'ADMIN' || ctx.role === 'OWNER') {
-    throw new GasAppError(
-      BASE_ERRORS.ERR_BASE_AUTH_ADMIN_APPROVAL_REQUIRED,
-      '高權限角色須透過已綁定設備核准或離線救援碼解鎖'
-    );
-  }
-  if (!ctx.identity) {
-    throw new GasAppError(BASE_ERRORS.ERR_BASE_AUTH_UNAUTHORIZED, '缺少登入身分');
-  }
-  const fpHash = String(payload.stableFingerprintHash || '').trim();
-  if (!fpHash) {
-    throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, '缺少 stableFingerprintHash');
-  }
-  const res = baseVerifyEditorEmailOtp(
-    ctx.identity.email,
-    String(payload.deviceId || ctx.identity.deviceId || '') || undefined,
-    String(payload.otpCode || ''),
-    fpHash,
-    payload.deviceLabel ? String(payload.deviceLabel) : undefined
-  );
-  if (!res.ok || !res.data) {
-    throw new GasAppError(res.code, res.message);
-  }
-  return res.data;
-}
-
-/** ADMIN / OWNER 專屬：透過 12 碼離線救援碼核准新設備（auth.unlockRecovery） */
-export function coreUnlockAdminRecovery(
-  ctx: CoreRequestContext,
-  payload: Record<string, unknown>
-): BaseDeviceRegistrationResult {
   coreAssertMinRole(ctx, 'ADMIN');
-  if (!ctx.identity) {
-    throw new GasAppError(BASE_ERRORS.ERR_BASE_AUTH_UNAUTHORIZED, '缺少登入身分');
-  }
-  const fpHash = String(payload.stableFingerprintHash || '').trim();
-  if (!fpHash) {
-    throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, '缺少 stableFingerprintHash');
-  }
-  const res = baseUnlockAdminWithRecoveryCode(
-    ctx.identity.email,
-    String(payload.deviceId || ctx.identity.deviceId || '') || undefined,
-    String(payload.recoveryCode || ''),
-    fpHash,
-    payload.deviceLabel ? String(payload.deviceLabel) : undefined
-  );
-  if (!res.ok || !res.data) {
-    throw new GasAppError(res.code, res.message);
-  }
-  baseAppendAuditLog(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, {
-    action: 'AUTH_UNLOCK_RECOVERY',
-    actor: ctx.identity.email,
-    deviceId: res.data.deviceId,
-  });
-  return res.data;
-}
 
-/** 已綁定之 ADMIN / OWNER 直接核准新設備（auth.approveDevice；僅 OWNER 可核准 OWNER 設備） */
-export function coreApproveDevice(
-  ctx: CoreRequestContext,
-  payload: Record<string, unknown>
-): BaseDeviceRegistrationResult {
-  coreAssertMinRole(ctx, 'ADMIN');
-  const targetEmail = String(payload.targetEmail || '').toLowerCase().trim();
-  const fpHash = String(payload.stableFingerprintHash || '').trim();
-  if (!targetEmail || !fpHash) {
-    throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, 'targetEmail 與 stableFingerprintHash 為必填');
+  const cleanEmail = String(email || '').toLowerCase().trim();
+  if (!cleanEmail) {
+    throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, 'email 為必填');
   }
-  const targetEntry = loadWhitelistWithMeta(ctx.sitePath).store.users[targetEmail];
-  if (targetEntry && targetEntry.role === 'OWNER' && ctx.role !== 'OWNER') {
-    throw new GasAppError(CORE_ERRORS.ERR_CORE_AUTHZ_FORBIDDEN, '僅 OWNER 可核准 OWNER 帳號之設備');
-  }
-  const reg = baseRegisterApprovedDevice(
-    targetEmail,
-    payload.deviceId ? String(payload.deviceId) : undefined,
-    fpHash,
-    payload.deviceLabel ? String(payload.deviceLabel) : undefined
-  );
-  baseAppendAuditLog(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, {
-    action: 'AUTH_APPROVE_DEVICE',
-    actor: ctx.identity ? ctx.identity.email : 'admin',
-    targetEmail,
-    deviceId: reg.deviceId,
-  });
-  return reg;
-}
 
-/** 撤銷已綁定設備授權（本人或 ADMIN 以上可操作；僅 OWNER 可撤銷 OWNER 設備，auth.revokeDevice） */
-export function coreRevokeDevice(
-  ctx: CoreRequestContext,
-  payload: Record<string, unknown>
-): BaseActionResult {
-  coreAssertMinRole(ctx, 'EDITOR');
-  if (!ctx.identity) {
-    throw new GasAppError(BASE_ERRORS.ERR_BASE_AUTH_UNAUTHORIZED, '缺少登入身分');
+  const loaded = loadWhitelistWithMeta(ctx.sitePath);
+  const store = loaded.store;
+  const existing = store.users[cleanEmail];
+  if (!existing) {
+    throw new GasAppError(CORE_ERRORS.ERR_CORE_NOT_FOUND, `找不到白名單帳號 (${cleanEmail})`);
   }
-  const targetEmail = String(payload.targetEmail || ctx.identity.email).toLowerCase().trim();
-  const targetDeviceId = String(payload.deviceId || '').trim();
-  if (!targetDeviceId) {
-    throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, 'deviceId 為必填');
+
+  if (existing.role === 'OWNER' && ctx.role !== 'OWNER') {
+    throw new GasAppError(CORE_ERRORS.ERR_CORE_AUTHZ_FORBIDDEN, '僅 OWNER 可移除 OWNER 帳號');
   }
-  if (targetEmail !== ctx.identity.email) {
-    coreAssertMinRole(ctx, 'ADMIN');
-    const targetEntry = loadWhitelistWithMeta(ctx.sitePath).store.users[targetEmail];
-    if (targetEntry && targetEntry.role === 'OWNER' && ctx.role !== 'OWNER') {
-      throw new GasAppError(CORE_ERRORS.ERR_CORE_AUTHZ_FORBIDDEN, '僅 OWNER 可撤銷 OWNER 帳號之設備');
-    }
-  }
-  const res = baseRevokeDevice(targetEmail, targetDeviceId);
-  baseAppendAuditLog(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, {
-    action: 'AUTH_REVOKE_DEVICE',
-    actor: ctx.identity.email,
-    targetEmail,
-    deviceId: targetDeviceId,
+
+  delete store.users[cleanEmail];
+
+  const activeOwners = Object.keys(store.users).filter((k) => {
+    const u = store.users[k];
+    return u.role === 'OWNER' && u.status === 'ACTIVE';
   });
-  return res;
+  if (activeOwners.length === 0) {
+    throw new GasAppError(CORE_ERRORS.ERR_CORE_LAST_OWNER_PROTECTED, '系統必須至少保留一位啟用中的 OWNER');
+  }
+
+  store.updatedAt = new Date().toISOString();
+  const writeRes = baseWriteJson(
+    CORE_DEFAULTS.ORG_NAMESPACE,
+    ctx.sitePath,
+    '_vault',
+    CORE_DEFAULTS.WHITELIST_FILE,
+    store,
+    loaded.lastUpdated,
+    ctx.identity ? ctx.identity.email : 'system'
+  );
+  if (!writeRes.ok) {
+    throw new GasAppError(writeRes.code, writeRes.message);
+  }
+
+  baseAppendAuditLog(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, {
+    action: 'WHITELIST_REMOVE',
+    actor: ctx.identity ? ctx.identity.email : 'system',
+    targetEmail: cleanEmail,
+    previousRole: existing.role,
+  });
+
+  return { removed: true, email: cleanEmail };
 }

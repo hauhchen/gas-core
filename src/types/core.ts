@@ -27,8 +27,31 @@ export interface CoreWhitelistEntry {
   role: CoreUserRole;
   status: CoreAccountStatus;
   expiresAt?: string | null;
+  externalRef?: string;
+  note?: string;
   updatedAt: string;
   updatedBy?: string;
+}
+
+export interface CoreWhitelistUserView extends CoreWhitelistEntry {
+  effectiveStatus: CoreAccountStatus;
+}
+
+export interface CoreWhitelistListFilter {
+  role?: CoreUserRole;
+  status?: CoreAccountStatus;
+  keyword?: string;
+}
+
+export interface CoreWhitelistListResult {
+  users: CoreWhitelistUserView[];
+  total: number;
+  updatedAt: string;
+}
+
+export interface CoreWhitelistRemoveResult {
+  removed: boolean;
+  email: string;
 }
 
 export interface CoreWhitelistStore {
@@ -54,10 +77,26 @@ export interface CoreResolvedUserAccess {
 export interface CoreAuthStatusResult {
   authenticated: boolean;
   email: string | null;
+  name: string | null;
+  externalRef: string | null;
   role: CoreUserRole;
   accountStatus: CoreAccountStatus;
   deviceBound: boolean;
   requiresAdminApproval: boolean;
+}
+
+export interface CoreDeviceSummary {
+  email: string;
+  deviceId: string;
+  label: string;
+  boundAt: string;
+  expiresAt: string;
+  isCurrentDevice: boolean;
+}
+
+export interface CoreDeviceListResult {
+  email: string;
+  devices: CoreDeviceSummary[];
 }
 
 export interface CoreApiRequest {

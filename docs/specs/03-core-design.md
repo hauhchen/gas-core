@@ -1,6 +1,6 @@
 # 03B — Tier 2 核心治理引擎設計邏輯與架構（`src/core/` Design）
 
-> **文件角色（設計與 DAG SSOT）**：本檔專責記錄 `src/core/` 的架構鐵則、15 檔無環 DAG 與關鍵安全設計動機；公開介面簽章、6 步 Middleware 詳表與 `CoreLifecycleHooks` 契約請查 [03-core-governance.md](./03-core-governance.md)。
+> **文件角色（設計與 DAG SSOT）**：本檔專責記錄 `src/core/` 的架構鐵則、16 檔無環 DAG 與關鍵安全設計動機；公開介面簽章、6 步 Middleware 詳表與 `CoreLifecycleHooks` 契約請查 [03-core-governance.md](./03-core-governance.md)。
 
 ---
 
@@ -16,23 +16,23 @@
 
 ---
 
-## 2. 嚴格無環依賴拓撲（15 支模組檔：14 支治理模組 ＋ `index.ts`，單檔目標 ≤ 350 / 警戒 420 行）
+## 2. 嚴格無環依賴拓撲（16 支模組檔：15 支治理模組 ＋ `index.ts`，單檔目標 ≤ 350 / 警戒 420 行）
 
 ```text
 第 0 層：src/types/{error,base,core,app}.ts ＋ src/base/*
           ▲
 第 1 層：config.ts                utils.ts（嚴格純函式零 I/O）
           ▲                          ▲
-第 2 層：authz.ts（5 級 RBAC、白名單、最後 OWNER 保護、6 個 auth.* 2FA 閉環）
+第 2 層：authz.ts（5 級 RBAC、白名單完整 CRUD、最後 OWNER 保護）
           ▲
-     ┌────┼──────────────────┬──────────────────┐
-第 3 層：ops-service.ts   json-engine.ts   export.ts   analytics.ts
-          ▲                    ▲
-     ┌────┴───────┬────────────┴──────────┐
-第 4 層：view-service.ts  audit-history.ts  sheet-sync.ts  scheduler.ts
-          ▲               ▲                 ▲              ▲
-     └────────────────────┴─────────────────┴──────────────┘
-第 5 層：      built-in-actions.ts（28 個宣告式內建 Action 註冊清單）
+     ┌────┼──────────────────┬──────────────────┬──────────────────┐
+第 3 層：auth-devices.ts  ops-service.ts   json-engine.ts   export.ts   analytics.ts
+          │                    ▲                    ▲
+          │               ┌────┴───────┬────────────┴──────────┐
+第 4 層：  │           view-service.ts  audit-history.ts  sheet-sync.ts  scheduler.ts
+          │               ▲               ▲                 ▲              ▲
+          └───────────────┴───────────────┴─────────────────┴──────────────┘
+第 5 層：      built-in-actions.ts（31 個宣告式內建 Action 註冊清單）
                        ▲
 第 6 層：         router.ts（6 步 Middleware Pipeline ＋ 保留命名空間防佔用 ＋ coreDispatchRequest）
                        ▲

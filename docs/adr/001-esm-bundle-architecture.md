@@ -41,5 +41,5 @@
 ---
 
 ## 3. 後果與紅線保證
-- **契約穩定性**：Drive JSON 結構、加密信封演算法（`GAS-HMAC-CTR-SHA256` 與 `scripts/decrypt-backup.js` 互通）、HTTP `CoreApiRequest` / `CoreApiResponse` 欄位與 28 個核心內建 Action 名稱皆維持嚴格契約。
+- **契約穩定性**：Drive JSON 結構、加密信封演算法（`GAS-HMAC-CTR-SHA256` 與 `scripts/decrypt-backup.js` 互通）、HTTP `CoreApiRequest` / `CoreApiResponse` 欄位與核心內建 Action 名稱皆維持嚴格向下相容契約。
 - **GAS 執行期紅線**：嚴格禁止 GAS 執行期層級引入 Node 內建模組、禁止反向依賴與禁止檔案頂層副作用。

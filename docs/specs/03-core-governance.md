@@ -18,7 +18,7 @@ export function exposeGasEntrypoints(app: GasAppInstance): void;
 ```
 
 - **`createGasApp(config)`**：
-  1. 建立內建 **28 個核心治理 Action** 的宣告式註冊表（`CoreActionRegistry`）。
+  1. 建立內建 **31 個核心治理 Action** 的宣告式註冊表（`CoreActionRegistry`）。
   2. 合併下游傳入之 `config.actions`；若嘗試覆寫核心 **11 個保留命名空間**（`system.*`、`auth.*`、`authz.*`、`view.*`、`ssot.*`、`lock.*`、`audit.*`、`history.*`、`sheet.*`、`export.*`、`analytics.*`）立即於啟動期拋出 `GasAppError`。
   3. 綁定 `config.hooks`（`onBeforeValidate`、`onAfterWrite`、`onResolveUserRole`、`onDailyMaintenance`、`onWeeklyBackup`、`onAlert`）與 `config.middlewares`。
   4. 回傳具備 `dispatch(req)`、`doGet(e)`、`doPost(e)` 等方法的 `GasAppInstance`。
@@ -55,7 +55,7 @@ export interface CoreActionDefinition<TPayload = Record<string, unknown>, TResul
   handler: (ctx: CoreRequestContext, payload: TPayload, auth: BaseAuthContext) => TResult;
 }
 ```
-- 28 個核心內建 Action 皆以 `CoreActionDefinition` 顯式宣告（`allowGet: true` 僅限 `system.health` 與 `view.public`；`bypassDevice2fa: true` 僅限 `auth.status`、`auth.sendOtp`、`auth.verifyOtp`、`auth.unlockRecovery`）。
+- 31 個核心內建 Action 皆以 `CoreActionDefinition` 顯式宣告（`allowGet: true` 僅限 `system.health` 與 `view.public`；`bypassDevice2fa: true` 僅限 `auth.status`、`auth.sendOtp`、`auth.verifyOtp`、`auth.unlockRecovery`；白名單 CRUD 涵蓋 `authz.whitelist.list` / `authz.whitelist.upsert` / `authz.whitelist.remove`，裝置管理涵蓋 `auth.listDevices` / `auth.approveDevice` / `auth.revokeDevice`）。
 
 ---
 
@@ -64,7 +64,8 @@ export interface CoreActionDefinition<TPayload = Record<string, unknown>, TResul
 | 函式簽章 | 所在模組 | 說明與不變量 |
 | :--- | :--- | :--- |
 | `coreNormalizeSitePath` / `coreParseErrorCodeAndMessage` / `coreGetActorInfo` | `src/core/utils.ts` | 無狀態純函式（Linter 強制禁止任何 GAS I/O；檔名安全、Diff、多語系投影與脫敏等純 JSON 原語歸於 `src/base/json-utils.ts`）。 |
-| `coreAssertMinRole` / `coreAssertAccountActive` / `coreResolveUserRoleAndStatus` / `coreUpsertWhitelistUser` | `src/core/authz.ts` | 5 級 RBAC（`GUEST` < `MEMBER` < `EDITOR` < `ADMIN` < `OWNER`）與最後一位 `OWNER` 保護。 |
+| `coreAssertMinRole` / `coreAssertAccountActive` / `coreResolveUserRoleAndStatus` / `coreListWhitelistUsers` / `coreUpsertWhitelistUser` / `coreRemoveWhitelistUser` | `src/core/authz.ts` | 5 級 RBAC（`GUEST` < `MEMBER` < `EDITOR` < `ADMIN` < `OWNER`）、白名單完整 CRUD（含 `externalRef` / `note` 外部關聯鍵）與最後一位 `OWNER` 保護。 |
+| `coreGetAuthStatus` / `coreListBoundDevices` / `coreApproveDevice` / `coreRevokeDevice` | `src/core/auth-devices.ts` | 登入狀態（含 `name` / `externalRef`）、分級 2FA 設備綁定閉環與嚴格脫敏已綁定裝置清單。 |
 | `coreReadSsot` / `coreReadBundle` | `src/core/json-engine.ts` | 單檔與多檔聚合讀取（按分區獨立過濾越權項，並透過 `baseProjectJsonLang` 套用 `--lang` 多語系投影）。 |
 | `coreMutateSsot(ctx, opts, hooks?)` | `src/core/json-engine.ts` | **Template Method 標準寫入交易**：① 唯讀與熔斷 → ② 90s 編輯鎖 → ③ `hooks.onBeforeValidate` → ④ 樂觀鎖與寫前快照 → ⑤ 稽核日誌 → ⑥ Best-Effort `hooks.onAfterWrite`。 |
 | `coreSoftDeleteFile` | `src/core/json-engine.ts` | 整檔軟刪除搬移至 `_vault/_trash/`（保留 30 天）。 |

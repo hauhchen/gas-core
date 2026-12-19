@@ -2,7 +2,7 @@
 /**
  * gas-core 文件與 .agents 同步自檢腳本（零外部依賴）
  * 檢查：Markdown 斷鏈、反引號專案路徑、ERR_BASE_/ERR_CORE_ 錯誤碼、
- * 28 個內建 Action 名稱、src/ 實際匯出符號一致性、以及 SKILL.md frontmatter 規範。
+ * 內建 Action 名稱、src/ 實際匯出符號一致性、以及 SKILL.md frontmatter 規範。
  */
 'use strict';
 

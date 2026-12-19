@@ -11,7 +11,7 @@
 ## English
 
 ### Project Status
-- **Production-Hardened ESM Core (`v1.0.0` + Unreleased hardening)**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (21 pure primitive modules + barrel `index.ts`), Tier 2 `src/core/` (14 governance modules + barrel `index.ts`, 28 declarative actions, `Zero-GAS-IO-in-Core`), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), `src/testing/` (`gas-core/testing` exportable GAS mock with fault injection), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` downstream starter & templates, zero-dependency live E2E smoke test (`npm run test:e2e`), and **65 Vitest tests (19 suites)** verified via the 6-stage `npm run check` gate.
+- **Production-Hardened ESM Core (`v1.0.0` + Unreleased hardening)**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (21 pure primitive modules + barrel `index.ts`), Tier 2 `src/core/` (15 governance modules + barrel `index.ts`, 31 declarative actions, `Zero-GAS-IO-in-Core`), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), `src/testing/` (`gas-core/testing` exportable GAS mock with fault injection), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` downstream starter & templates, zero-dependency live E2E smoke test (`npm run test:e2e`), and **67 Vitest tests (20 suites)** verified via the 6-stage `npm run check` gate.
 
 ### Core Architecture & Highlights
 
@@ -26,7 +26,7 @@
 - **Tier 2 Governance Engine (`src/core/`) — `Zero-GAS-IO-in-Core`**:
   - **Facade + Factory**: `createGasApp(config)` (multi-instance safe) and `exposeGasEntrypoints(app)` for GAS's 5 top-level entrypoints.
   - **6-Step Middleware Pipeline**: `resolveAction` (`GET` allowlist) → `auth` → `device2fa` (`bypassDevice2fa` deadlock guard) → `guard` (RBAC & `readOnlyMode`) → `metrics` → custom middlewares → handler.
-  - **28 Declarative Built-In Actions** across 11 reserved namespaces (`system.*`, `auth.*`, `authz.*`, `view.*`, `ssot.*`, `lock.*`, `audit.*`, `history.*`, `sheet.*`, `export.*`, `analytics.*`).
+  - **31 Declarative Built-In Actions** across 11 reserved namespaces (`system.*`, `auth.*`, `authz.*`, `view.*`, `ssot.*`, `lock.*`, `audit.*`, `history.*`, `sheet.*`, `export.*`, `analytics.*`), including complete whitelist CRUD (`authz.whitelist.list` / `upsert` / `remove`) and sanitized device listing (`auth.listDevices`).
   - **Template Method SSOT Writes** (`coreMutateSsot`), two-stage idempotent Google Sheets sync, strategy-based masked CSV/JSON export, and `scheduler.ts` orchestrating daily/weekly maintenance with downstream `onDailyMaintenance` / `onWeeklyBackup` hooks.
 - **Two-Layer AI Code Review System**:
   - Deterministic Gate (`npm run check`, 6 stages) enforces unidirectional dependencies, no Node built-ins or Web-only APIs/async in GAS runtime, `Zero-GAS-IO-in-Core`, AI-First naming & 4-tag `@invariants` module headers, and automated doc/spec sync (`lint:docs`).
@@ -76,7 +76,7 @@ npm run test:e2e -- --url=<GAS_WEB_APP_URL>     # zero-dependency live GAS Web A
 ## 繁體中文
 
 ### 專案現況
-- **已完成核心強化（`v1.0.0` ＋ Unreleased 強化）**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（21 支純原語模組 ＋ 桶檔 `index.ts`）、Tier 2 `src/core/`（14 支治理模組 ＋ 桶檔 `index.ts`，28 個宣告式內建 Action、`Zero-GAS-IO-in-Core`）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、`src/testing/`（可匯出測試夾具 `gas-core/testing` 含故障注入）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 下游範例與規格範本、零依賴實機 E2E 煙霧測試（`npm run test:e2e`），以及 **19 支測試檔、65 個 Vitest 測試案例**全數通過 6 階段 `npm run check` 驗證。
+- **已完成核心強化（`v1.0.0` ＋ Unreleased 強化）**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（21 支純原語模組 ＋ 桶檔 `index.ts`）、Tier 2 `src/core/`（15 支治理模組 ＋ 桶檔 `index.ts`，31 個宣告式內建 Action、`Zero-GAS-IO-in-Core`）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、`src/testing/`（可匯出測試夾具 `gas-core/testing` 含故障注入）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 下游範例與規格範本、零依賴實機 E2E 煙霧測試（`npm run test:e2e`），以及 **20 支測試檔、67 個 Vitest 測試案例**全數通過 6 階段 `npm run check` 驗證。
 
 ### 核心架構與特色
 
@@ -91,7 +91,7 @@ npm run test:e2e -- --url=<GAS_WEB_APP_URL>     # zero-dependency live GAS Web A
 - **Tier 2 核心治理引擎（`src/core/`）— `Zero-GAS-IO-in-Core`**：
   - **Facade + Factory**：`createGasApp(config)`（多實例零單例污染）與 `exposeGasEntrypoints(app)` 掛載 GAS 5 大頂層入口。
   - **6 步安全 Middleware Pipeline**：`resolveAction`（`GET` 白名單）→ `auth` → `device2fa`（`bypassDevice2fa` 防死鎖）→ `guard`（RBAC 與 `readOnlyMode`）→ `metrics` → 下游自訂 middlewares → handler。
-  - **28 個宣告式內建治理 Action**（受 11 個核心保留命名空間保護，防止下游誤覆寫）。
+  - **31 個宣告式內建治理 Action**（受 11 個核心保留命名空間保護，含完整白名單 CRUD `authz.whitelist.list` / `upsert` / `remove` 與脫敏裝置列表 `auth.listDevices`）。
   - **Template Method SSOT 寫入交易**（`coreMutateSsot`）、Google Sheets 兩段式冪等匯入、Strategy 脫敏 CSV/JSON 匯出，以及統一排程編排器（`scheduler.ts` ＋ 下游 `onDailyMaintenance` / `onWeeklyBackup` 鉤子）。
 - **雙層 AI 自動化 Code Review 體系**：
   - 第一層確定性閘門（`npm run check`，共 6 關）自動攔截單向依賴違規、Node 內建模組與 Web-only API／執行期 `async`、`Zero-GAS-IO-in-Core`、AI-First 命名與 4 欄 `@invariants` 契約標頭缺漏，並同步執行文件自檢（`lint:docs`）。

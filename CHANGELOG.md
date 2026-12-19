@@ -16,13 +16,14 @@
 - 新增選用冪等鍵原語與中介層（`src/base/idempotency.ts` ＋ `CoreApiRequest.idempotencyKey`）：提供 `CLAIMED` / `IN_FLIGHT` / `COMPLETED` 狀態機、跨操作者 SHA-256 隔離、90KB 超大回應安全降級與 `ERR_CORE_IDEMPOTENCY_IN_FLIGHT` / `ERR_CORE_IDEMPOTENCY_CONFLICT` 錯誤碼。
 - 新增可插拔異常告警鉤子 `CoreLifecycleHooks.onAlert`（`CoreAlertEvent`、`coreNotifyAlertHook`），於 WAL 死信、每日巡檢異常、每週備份失敗與寫入熔斷時主動通知下游且確保例外隔離。
 - 新增可匯出測試夾具子入口 `gas-core/testing`（`src/testing/`），支援 `lockBusy` / `cacheQuotaExceeded` / `propertiesQuotaExceeded` / `driveQuotaExceeded` 故障注入，並於 `scripts/audit-gas-rules.js` 強制隔離禁止執行期層引用。
+- 補齊跨專案通用使用者與裝置管理契約（內建 Action 由 28 個擴充至 31 個，100% 向下相容）：新增 `authz.whitelist.list`（支援即時 `effectiveStatus` 與 `role`/`status`/`keyword` 篩選）、`authz.whitelist.remove`（最後一位 `ACTIVE OWNER` 保護與 `WHITELIST_REMOVE` 稽核）與 `auth.listDevices`（嚴格脫敏絕不外洩憑證雜湊）；`CoreWhitelistEntry` 新增選用業務外部關聯鍵 `externalRef` / `note` 並由 `auth.status` 一併回傳 `name` 與 `externalRef`。
 
 ### Changed
 - 標準化 AI 協作目錄為 `.agents/`（8 支現代 Skills，移除舊版 workflows），並將靜態守衛與文件自檢腳本解耦至 `scripts/audit-gas-rules.js` 與 `scripts/audit-docs-sync.js`。
 - 升級 `scripts/audit-gas-rules.js` 至 10 項靜態檢查（新增 GAS 執行期封鎖 Web-only API 與 `async`、`kebab-case` 檔名及 `base*`/`core*`/`BASE_*`/`CORE_*` 匯出前綴檢查）；將 `npm run lint:docs` 正式納入 6 階段 `npm run check` 與 `.github/workflows/ci.yml`（`push` / `pull_request` 自動觸發）。
 - 將原 `docs/custom/` 下 7 份下游業務規格與動態上下文範本搬移至 `examples/minimal-app/docs/`，維持根目錄 `docs/` 100% 專注於 `gas-core` 核心套件文件。
 - 清除舊專案遷移遺留文件，重編 ADR（`001-esm-bundle-architecture.md`、`002-ai-automated-code-review.md`），並將 `naming-conventions.md` 納入 `docs/specs/05-naming-conventions.md`（同步修正 11 保留命名空間、28 個內建 Action、6 步 Middleware 管線等規格數據）。
-- 優化 `src/base/drive-fs.ts` 葉節點快取短路策略與 `src/core/router.ts` Fail-Fast 零 Drive RPC 驗證（未註冊 Action、方法不符、無效 Payload 於進認證前即拒絕）；單元測試擴充至 **19 支測試檔、65 個測試案例**。
+- 優化 `src/base/drive-fs.ts` 葉節點快取短路策略與 `src/core/router.ts` Fail-Fast 零 Drive RPC 驗證（未註冊 Action、方法不符、無效 Payload 於進認證前即拒絕）；單元測試擴充至 **20 支測試檔、67 個測試案例**，並將 `src/core/authz.ts` 拆分為 `authz.ts`（RBAC 與白名單 CRUD）與 `auth-devices.ts`（2FA 設備閉環）。
 
 ### Fixed
 - 修復 `CacheService.put()` TTL 超過 GAS 21,600 秒（6 小時）硬上限之實機執行錯誤：新增 `CACHE_MAX_TTL_SEC = 21600`，調整 `ANALYTICS_BUCKET_TTL_SEC` 並於 `src/base/metrics.ts` 與 `src/base/rate-limit.ts` 統一 clamp。

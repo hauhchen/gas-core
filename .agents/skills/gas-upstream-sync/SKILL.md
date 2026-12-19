@@ -8,7 +8,7 @@ description: 當準備發佈 gas-core 新版 Git Tag、檢核公開 ESM exports 
 `gas-core` 為獨立 ESM 核心套件，下游業務專案透過 Git Tag 依賴安裝與升級版本。
 
 ## 上游發佈檢核（於 `gas-core` 倉庫）
-1. 確認無破壞性變更（Drive JSON 結構、加密信封、HTTP 信封與 28 個核心內建 Action 維持相容；若有破壞性變更須升主版本號並更新 `CHANGELOG`）。
+1. 確認無破壞性變更（Drive JSON 結構、加密信封、HTTP 信封與既有核心內建 Action 維持相容；若有破壞性變更須升主版本號並更新 `CHANGELOG`）。
 2. 執行完整品質閘門（含 `build:lib` 與 `build:gas` 入口驗證）：
    ```bash
    npm run check

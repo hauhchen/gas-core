@@ -1,6 +1,6 @@
 /**
  * @layer core
- * @responsibility 宣告式 28 個核心內建治理 Action 定義清單（Command + Registry 模式）
+ * @responsibility 宣告式 31 個核心內建治理 Action 定義清單（Command + Registry 模式）
  * @sideEffects 委派各 core 治理服務與 base 鎖／健康原語（Zero-GAS-IO-in-Core）
  * @invariants 僅 system.health 與 view.public 開啟 allowGet；僅 4 個解鎖入口開啟 bypassDevice2fa；ssot.mutate 強制 skipLockCheck=false
  */
@@ -27,11 +27,16 @@ import { coreListAuditLogs, coreListHistorySnapshots, coreRestoreHistorySnapshot
 import {
   coreApproveDevice,
   coreGetAuthStatus,
+  coreListBoundDevices,
   coreRevokeDevice,
   coreSendEditorOtp,
   coreUnlockAdminRecovery,
-  coreUpsertWhitelistUser,
   coreVerifyEditorOtp,
+} from './auth-devices';
+import {
+  coreListWhitelistUsers,
+  coreRemoveWhitelistUser,
+  coreUpsertWhitelistUser,
 } from './authz';
 import { CORE_DEFAULTS } from './config';
 import { coreExportRecords } from './export';
@@ -45,7 +50,7 @@ import {
   coreRedeemGuestPass,
 } from './view-service';
 
-/** 建立 28 個核心內建宣告式 Action 註冊表 */
+/** 建立 31 個核心內建宣告式 Action 註冊表 */
 export function coreCreateBuiltInActions(hooks?: CoreLifecycleHooks): Record<string, CoreActionDefinition> {
   return {
     'system.health': {
@@ -109,10 +114,25 @@ export function coreCreateBuiltInActions(hooks?: CoreLifecycleHooks): Record<str
       isWriteAction: false,
       handler: (ctx, payload) => coreApproveDevice(ctx, payload),
     },
+    'auth.listDevices': {
+      minRole: 'EDITOR',
+      isWriteAction: false,
+      handler: (ctx, payload) => coreListBoundDevices(ctx, payload),
+    },
     'auth.revokeDevice': {
       minRole: 'EDITOR',
       isWriteAction: false,
       handler: (ctx, payload) => coreRevokeDevice(ctx, payload),
+    },
+    'authz.whitelist.list': {
+      minRole: 'ADMIN',
+      isWriteAction: false,
+      handler: (ctx, payload) =>
+        coreListWhitelistUsers(ctx, {
+          role: payload.role as CoreUserRole | undefined,
+          status: payload.status as CoreAccountStatus | undefined,
+          keyword: payload.keyword !== undefined ? String(payload.keyword) : undefined,
+        }),
     },
     'authz.whitelist.upsert': {
       minRole: 'ADMIN',
@@ -120,11 +140,18 @@ export function coreCreateBuiltInActions(hooks?: CoreLifecycleHooks): Record<str
       handler: (ctx, payload) =>
         coreUpsertWhitelistUser(ctx, {
           email: String(payload.email || ''),
-          name: payload.name ? String(payload.name) : undefined,
+          name: payload.name !== undefined ? String(payload.name) : undefined,
           role: payload.role as CoreUserRole,
           status: payload.status as CoreAccountStatus | undefined,
           expiresAt: payload.expiresAt as string | null | undefined,
+          externalRef: payload.externalRef !== undefined ? String(payload.externalRef) : undefined,
+          note: payload.note !== undefined ? String(payload.note) : undefined,
         }),
+    },
+    'authz.whitelist.remove': {
+      minRole: 'ADMIN',
+      isWriteAction: true,
+      handler: (ctx, payload) => coreRemoveWhitelistUser(ctx, String(payload.email || '')),
     },
     'view.public': {
       minRole: 'GUEST',

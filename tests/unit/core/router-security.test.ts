@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { BASE_ERRORS, BASE_SYS_KEYS } from '../../../src/base';
 import {
   CORE_ERRORS,
+  coreGetSystemMetrics,
   coreMutateSsot,
+  corePurgeExpiredStorage,
+  coreSetReadOnlyMode,
   createGasApp,
   exposeGasEntrypoints,
 } from '../../../src/core';
@@ -41,6 +44,14 @@ function createBootstrappedApp(config?: GasAppConfig) {
       aud: TEST_CLIENT_ID,
       sub: 'sub-editor2',
       email: 'editor2@example.com',
+      email_verified: true,
+      exp: futureExp,
+    },
+    'tok-admin': {
+      iss: 'https://accounts.google.com',
+      aud: TEST_CLIENT_ID,
+      sub: 'sub-admin',
+      email: 'admin@example.com',
       email_verified: true,
       exp: futureExp,
     },
@@ -355,5 +366,83 @@ describe('core/router & security pipeline', () => {
 
     const getOut = app.doGet({ parameter: { action: 'system.health' } } as unknown as GoogleAppsScript.Events.DoGet);
     expect(JSON.parse(getOut.getContent()).ok).toBe(true);
+  });
+
+  it('跨階層設備保護：ADMIN 不可核准或撤銷 OWNER 設備，且 ops-service 獨立呼叫必受 RBAC 與唯讀保護', () => {
+    const { app, ownerAuth } = createBootstrappedApp();
+
+    // 建立已綁定的 ADMIN 帳號
+    app.dispatch({
+      action: 'authz.whitelist.upsert',
+      auth: ownerAuth,
+      payload: { email: 'admin@example.com', role: 'ADMIN', status: 'ACTIVE' },
+    });
+    const adminReg = app.dispatch({
+      action: 'auth.approveDevice',
+      auth: ownerAuth,
+      payload: { targetEmail: 'admin@example.com', deviceId: 'dev-adm-1', stableFingerprintHash: 'fp-adm-1' },
+    }).data as { deviceId: string; deviceToken: string };
+    const adminAuth = {
+      idToken: 'tok-admin',
+      deviceId: adminReg.deviceId,
+      deviceToken: adminReg.deviceToken,
+      stableFingerprintHash: 'fp-adm-1',
+    };
+
+    // ADMIN 試圖替 OWNER 綁定或撤銷設備必須攔截
+    const approveOwner = app.dispatch({
+      action: 'auth.approveDevice',
+      auth: adminAuth,
+      payload: { targetEmail: 'owner@example.com', deviceId: 'evil-dev', stableFingerprintHash: 'fp-evil' },
+    });
+    expect(approveOwner.ok).toBe(false);
+    expect(approveOwner.code).toBe(CORE_ERRORS.ERR_CORE_AUTHZ_FORBIDDEN);
+
+    const revokeOwner = app.dispatch({
+      action: 'auth.revokeDevice',
+      auth: adminAuth,
+      payload: { targetEmail: 'owner@example.com', deviceId: ownerAuth.deviceId },
+    });
+    expect(revokeOwner.ok).toBe(false);
+    expect(revokeOwner.code).toBe(CORE_ERRORS.ERR_CORE_AUTHZ_FORBIDDEN);
+
+    // 直接呼叫 ops-service 原語的獨立防禦深度
+    const editorCtx = {
+      requestId: 'req-direct',
+      sitePath: 'default',
+      lang: 'zh-TW',
+      httpMethod: 'POST' as const,
+      identity: { email: 'editor@example.com', sub: 'sub-ed', deviceId: 'dev-1' },
+      role: 'EDITOR' as const,
+      accountStatus: 'ACTIVE' as const,
+      readOnlyMode: false,
+    };
+    const adminReadOnlyCtx = { ...editorCtx, role: 'ADMIN' as const, readOnlyMode: true };
+
+    expect(() => coreSetReadOnlyMode(adminReadOnlyCtx, true)).toThrowError(GasAppError);
+    expect(() => coreGetSystemMetrics(editorCtx)).toThrowError(GasAppError);
+    expect(() => corePurgeExpiredStorage(editorCtx)).toThrowError(GasAppError);
+    expect(() => corePurgeExpiredStorage(adminReadOnlyCtx)).toThrowError(GasAppError);
+  });
+
+  it('Fail-Fast 與 doPost 邊界防呆：非法請求零 Drive RPC 拒絕，非物件 JSON 主體回傳 ERR_CORE_INVALID_REQUEST', () => {
+    const { env, app } = createBootstrappedApp();
+
+    const beforeRpc = env.rpcCounts.getFolderById;
+    const unknownRes = app.dispatch({ action: 'unknown.action' });
+    expect(unknownRes.ok).toBe(false);
+    expect(unknownRes.code).toBe(CORE_ERRORS.ERR_CORE_UNKNOWN_ACTION);
+
+    const badGet = app.dispatch({ action: 'ssot.mutate', httpMethod: 'GET' });
+    expect(badGet.ok).toBe(false);
+    expect(badGet.code).toBe(CORE_ERRORS.ERR_CORE_METHOD_NOT_ALLOWED);
+    expect(env.rpcCounts.getFolderById).toBe(beforeRpc);
+
+    for (const rawBody of ['[]', 'null', '"plain-string"']) {
+      const postOut = app.doPost({ postData: { contents: rawBody } } as unknown as GoogleAppsScript.Events.DoPost);
+      const parsed = JSON.parse(postOut.getContent()) as { ok: boolean; code: string };
+      expect(parsed.ok).toBe(false);
+      expect(parsed.code).toBe(CORE_ERRORS.ERR_CORE_INVALID_REQUEST);
+    }
   });
 });

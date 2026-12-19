@@ -86,8 +86,7 @@ export function coreDispatchRequest(
   const auth: BaseAuthContext = (req && req.auth) || {};
   const payload: Record<string, unknown> = (req && req.payload) || {};
 
-  const opsSettings = coreGetOpsSettings(sitePath);
-  const readOnlyMode = Boolean(opsSettings.readOnlyMode);
+  let readOnlyMode = false;
 
   const ctx: CoreRequestContext = {
     requestId,
@@ -101,7 +100,7 @@ export function coreDispatchRequest(
   };
 
   try {
-    // 1. 解析 Action 並執行 GET 白名單守衛（先於 AuthN 拒絕無效請求，節省配額）
+    // 1. 解析 Action 並執行 GET 白名單守衛（先於讀取 Drive 設定與 AuthN 拒絕無效請求，節省配額）
     if (!actionName) {
       throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, '缺少 action 參數');
     }
@@ -115,6 +114,10 @@ export function coreDispatchRequest(
         `GET 方法僅允許呼叫白名單唯讀查詢，請改用 POST (${actionName})`
       );
     }
+
+    const opsSettings = coreGetOpsSettings(sitePath);
+    readOnlyMode = Boolean(opsSettings.readOnlyMode);
+    ctx.readOnlyMode = readOnlyMode;
 
     // 2. AuthN + AuthZ Middleware
     const authMiddleware: CoreMiddleware = (mCtx, next) => {

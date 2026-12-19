@@ -46,7 +46,10 @@ export function coreGetMemberView(
     throw new GasAppError(CORE_ERRORS.ERR_CORE_NOT_FOUND, `找不到會員視圖 (${safeName})`);
   }
 
-  if (personalScoped && ctx.identity) {
+  if (personalScoped) {
+    if (!ctx.identity) {
+      return null;
+    }
     const myEmail = ctx.identity.email.toLowerCase().trim();
     if (Array.isArray(raw)) {
       return raw.filter((row) => {
@@ -63,6 +66,8 @@ export function coreGetMemberView(
         return (byEmail as Record<string, unknown>)[myEmail] ?? null;
       }
     }
+    // Fail-Closed：personalScoped 僅支援陣列或 byEmail 映射格式，其餘結構絕不回傳整份未過濾視圖
+    return null;
   }
 
   return raw;

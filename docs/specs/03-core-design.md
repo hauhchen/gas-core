@@ -23,21 +23,20 @@
           ▲
 第 1 層：config.ts                utils.ts（嚴格純函式零 I/O）
           ▲                          ▲
-第 2 層：ops-service.ts（readOnlyMode / dirtyFlag / metrics / purge）
+第 2 層：authz.ts（5 級 RBAC、白名單、最後 OWNER 保護、6 個 auth.* 2FA 閉環）
           ▲
-第 3 層：authz.ts（5 級 RBAC、白名單、最後 OWNER 保護、6 個 auth.* 2FA 閉環）
-          ▲
-     ┌────┼──────────────────┬──────────────────┬────────────────┐
-第 4 層：json-engine.ts  view-service.ts  audit-history.ts  export.ts  analytics.ts
-     ▲
-第 5 層：sheet-sync.ts                 scheduler.ts（每日/每週排程與系統初始化編排）
-     ▲                                      ▲
-     └────────────────┬─────────────────────┘
-第 6 層：      built-in-actions.ts（28 個宣告式內建 Action 註冊清單）
+     ┌────┼──────────────────┬──────────────────┐
+第 3 層：ops-service.ts   json-engine.ts   export.ts   analytics.ts
+          ▲                    ▲
+     ┌────┴───────┬────────────┴──────────┐
+第 4 層：view-service.ts  audit-history.ts  sheet-sync.ts  scheduler.ts
+          ▲               ▲                 ▲              ▲
+     └────────────────────┴─────────────────┴──────────────┘
+第 5 層：      built-in-actions.ts（28 個宣告式內建 Action 註冊清單）
                        ▲
-第 7 層：         router.ts（6 步 Middleware Pipeline ＋ 保留命名空間防佔用 ＋ coreDispatchRequest）
+第 6 層：         router.ts（6 步 Middleware Pipeline ＋ 保留命名空間防佔用 ＋ coreDispatchRequest）
                        ▲
-第 8 層：      app-factory.ts（createGasApp ＋ exposeGasEntrypoints）
+第 7 層：      app-factory.ts（createGasApp ＋ exposeGasEntrypoints）
                        ▲
                     index.ts（統一匯出 gas-core/core）
 ```

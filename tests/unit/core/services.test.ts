@@ -308,4 +308,137 @@ describe('core services (views, bundle, history, sheet-sync, export, scheduler)'
     });
     expect(delRes.ok).toBe(true);
   });
+
+  it('view.member personalScoped 遇非陣列／非 byEmail 物件必 Fail-Closed，ssot.readBundle 單項非法檔名應隔離不中斷整批', () => {
+    const { app, ownerAuth, memberAuth } = createServiceTestEnv();
+
+    app.dispatch({
+      action: 'ssot.mutate',
+      auth: ownerAuth,
+      payload: { zone: 'public', fileName: 'ok.json', data: { ok: 1 } },
+    });
+    app.dispatch({
+      action: 'ssot.mutate',
+      auth: ownerAuth,
+      payload: { zone: 'member', fileName: 'unscoped-obj.json', data: { secret: 'other-members-data' } },
+    });
+
+    const personalFailClosed = app.dispatch({
+      action: 'view.member',
+      auth: memberAuth,
+      payload: { fileName: 'unscoped-obj.json', personalScoped: true },
+    });
+    expect(personalFailClosed.ok).toBe(true);
+    expect(personalFailClosed.data).toBeNull();
+
+    const bundle = app.dispatch({
+      action: 'ssot.readBundle',
+      payload: {
+        items: [
+          { key: 'good', zone: 'public', fileName: 'ok.json' },
+          { key: 'bad', zone: 'public', fileName: '../escape.json' },
+        ],
+      },
+    });
+    expect(bundle.ok).toBe(true);
+    const bData = bundle.data as Record<string, { ok: boolean; data: unknown }>;
+    expect(bData.good.ok).toBe(true);
+    expect(bData.bad.ok).toBe(false);
+  });
+
+  it('sheet.preview 強制 idempotencyField 必填與列值驗證，scheduler 下游異常不中斷主排程，lock.forceOverride 與 JSON 匯出正常', () => {
+    const env = installGasMockEnv();
+    env.setEffectiveUserEmail('owner@example.com');
+    env.props[BASE_SYS_KEYS.GOOGLE_CLIENT_ID] = TEST_CLIENT_ID;
+    env.props[BASE_SYS_KEYS.BACKUP_EMAIL] = 'backup@example.com';
+
+    const futureExp = Math.floor(Date.now() / 1000) + 3600;
+    env.setFetchHandler(() => ({
+      code: 200,
+      text: JSON.stringify({
+        iss: 'https://accounts.google.com',
+        aud: TEST_CLIENT_ID,
+        sub: 'sub-owner',
+        email: 'owner@example.com',
+        email_verified: true,
+        exp: futureExp,
+      }),
+    }));
+
+    const app = createGasApp({
+      hooks: {
+        onDailyMaintenance: () => {
+          throw new Error('downstream daily crash');
+        },
+        onWeeklyBackup: () => {
+          throw new Error('downstream weekly crash');
+        },
+      },
+    });
+    app.initOrVerifySystem();
+
+    const recoveryLog = env.logs.find((l) => l.includes('離線緊急救援碼 (僅顯示這一次): '));
+    const recoveryCode = recoveryLog ? recoveryLog.split(': ').pop()?.trim() || '' : '';
+    const unlock = app.dispatch({
+      action: 'auth.unlockRecovery',
+      auth: { idToken: 'tok-owner', deviceId: 'dev-o' },
+      payload: { recoveryCode, stableFingerprintHash: 'fp-o' },
+    }).data as { deviceId: string; deviceToken: string };
+    const ownerAuth = {
+      idToken: 'tok-owner',
+      deviceId: unlock.deviceId,
+      deviceToken: unlock.deviceToken,
+      stableFingerprintHash: 'fp-o',
+    };
+
+    // 1. sheet.preview 缺 idempotencyField 必拒絕；即使 requiredFields 未列 idempotencyField 亦強制攔截空鍵列
+    const ss = SpreadsheetApp.create('idem-test');
+    const sheet = ss.insertSheet('Rows');
+    sheet.getRange(1, 1, 3, 2).setValues([
+      ['code', 'name'],
+      ['', 'Missing Key'],
+      ['K-1', 'Valid Row'],
+    ]);
+
+    const missingFieldRes = app.dispatch({
+      action: 'sheet.preview',
+      auth: ownerAuth,
+      payload: { spreadsheetId: ss.getId(), sheetName: 'Rows', idempotencyField: '' },
+    });
+    expect(missingFieldRes.ok).toBe(false);
+    expect(missingFieldRes.code).toBe(CORE_ERRORS.ERR_CORE_INVALID_REQUEST);
+
+    const previewRes = app.dispatch({
+      action: 'sheet.preview',
+      auth: ownerAuth,
+      payload: { spreadsheetId: ss.getId(), sheetName: 'Rows', idempotencyField: 'code', requiredFields: ['name'] },
+    });
+    expect(previewRes.ok).toBe(true);
+    const pData = previewRes.data as { validRows: number; invalidRows: unknown[] };
+    expect(pData.validRows).toBe(1);
+    expect(pData.invalidRows.length).toBe(1);
+
+    // 2. JSON 格式脫敏匯出與強制接管鎖
+    const jsonExport = app.dispatch({
+      action: 'export.records',
+      auth: ownerAuth,
+      payload: { format: 'json', maskFields: ['phone'], records: [{ phone: '0912345678' }] },
+    });
+    expect(jsonExport.ok).toBe(true);
+    expect((jsonExport.data as { content: string }).content).toContain('09***8');
+
+    const forced = app.dispatch({
+      action: 'lock.forceOverride',
+      auth: ownerAuth,
+      payload: { resourceKey: 'data/locked.json' },
+    });
+    expect(forced.ok).toBe(true);
+
+    // 3. scheduler 下游鉤子拋錯不應中斷整體巡檢或備份，且會記錄於 issues
+    const report = app.runDailyMaintenanceJob();
+    expect(report.issues.some((i) => i.includes('下游每日維運失敗'))).toBe(true);
+
+    const weekly = app.runWeeklyBackupJob(false);
+    expect(weekly.ok).toBe(true);
+  });
 });

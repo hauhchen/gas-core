@@ -331,7 +331,7 @@ export function coreUnlockAdminRecovery(
   return res.data;
 }
 
-/** 已綁定之 ADMIN / OWNER 直接核准新設備（auth.approveDevice） */
+/** 已綁定之 ADMIN / OWNER 直接核准新設備（auth.approveDevice；僅 OWNER 可核准 OWNER 設備） */
 export function coreApproveDevice(
   ctx: CoreRequestContext,
   payload: Record<string, unknown>
@@ -341,6 +341,10 @@ export function coreApproveDevice(
   const fpHash = String(payload.stableFingerprintHash || '').trim();
   if (!targetEmail || !fpHash) {
     throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, 'targetEmail 與 stableFingerprintHash 為必填');
+  }
+  const targetEntry = loadWhitelistWithMeta(ctx.sitePath).store.users[targetEmail];
+  if (targetEntry && targetEntry.role === 'OWNER' && ctx.role !== 'OWNER') {
+    throw new GasAppError(CORE_ERRORS.ERR_CORE_AUTHZ_FORBIDDEN, '僅 OWNER 可核准 OWNER 帳號之設備');
   }
   const reg = baseRegisterApprovedDevice(
     targetEmail,
@@ -357,7 +361,7 @@ export function coreApproveDevice(
   return reg;
 }
 
-/** 撤銷已綁定設備授權（本人或 ADMIN 以上可操作，auth.revokeDevice） */
+/** 撤銷已綁定設備授權（本人或 ADMIN 以上可操作；僅 OWNER 可撤銷 OWNER 設備，auth.revokeDevice） */
 export function coreRevokeDevice(
   ctx: CoreRequestContext,
   payload: Record<string, unknown>
@@ -373,6 +377,10 @@ export function coreRevokeDevice(
   }
   if (targetEmail !== ctx.identity.email) {
     coreAssertMinRole(ctx, 'ADMIN');
+    const targetEntry = loadWhitelistWithMeta(ctx.sitePath).store.users[targetEmail];
+    if (targetEntry && targetEntry.role === 'OWNER' && ctx.role !== 'OWNER') {
+      throw new GasAppError(CORE_ERRORS.ERR_CORE_AUTHZ_FORBIDDEN, '僅 OWNER 可撤銷 OWNER 帳號之設備');
+    }
   }
   const res = baseRevokeDevice(targetEmail, targetDeviceId);
   baseAppendAuditLog(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, {

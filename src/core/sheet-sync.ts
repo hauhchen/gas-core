@@ -56,6 +56,11 @@ export function corePreviewSheetSync(
 ): CoreSheetSyncPreviewResult & { validRecords: Array<Record<string, unknown>> } {
   coreAssertMinRole(ctx, 'ADMIN');
 
+  const idempotencyField = String(opts.idempotencyField || '').trim();
+  if (!idempotencyField) {
+    throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, 'idempotencyField 為必填欄位');
+  }
+
   let table;
   try {
     table = baseReadSheetTable(opts.spreadsheetId, opts.sheetName);
@@ -88,7 +93,14 @@ export function corePreviewSheetSync(
     existingSet[String(k)] = true;
   });
 
-  const required = opts.requiredFields && opts.requiredFields.length > 0 ? opts.requiredFields : [opts.idempotencyField];
+  const requiredSet: Record<string, boolean> = { [idempotencyField]: true };
+  (opts.requiredFields || []).forEach((field) => {
+    const cleanField = String(field || '').trim();
+    if (cleanField) {
+      requiredSet[cleanField] = true;
+    }
+  });
+  const required = Object.keys(requiredSet);
   const invalidRows: Array<{ rowNumber: number; reason: string }> = [];
   const validRecords: Array<Record<string, unknown>> = [];
   let skippedDuplicateRows = 0;
@@ -104,7 +116,7 @@ export function corePreviewSheetSync(
       continue;
     }
 
-    const idemKey = String(row.record[opts.idempotencyField]).trim();
+    const idemKey = String(row.record[idempotencyField]).trim();
     if (existingSet[idemKey]) {
       skippedDuplicateRows += 1;
       continue;
@@ -209,7 +221,11 @@ export function coreCommitSheetSync(
     ctx.identity ? ctx.identity.email : 'admin'
   );
   if (!ledgerWriteRes.ok) {
-    throw new GasAppError(ledgerWriteRes.code, `更新冪等鍵帳本失敗 - ${ledgerWriteRes.message}`);
+    const mappedCode =
+      ledgerWriteRes.code === BASE_ERRORS.ERR_BASE_VERSION_CONFLICT
+        ? CORE_ERRORS.ERR_CORE_SHEET_IDEMPOTENCY_CONFLICT
+        : ledgerWriteRes.code;
+    throw new GasAppError(mappedCode, `更新冪等鍵帳本失敗 - ${ledgerWriteRes.message}`);
   }
 
   baseAppendAuditLog(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, {

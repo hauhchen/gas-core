@@ -46,7 +46,11 @@ export function createGasApp(config: GasAppConfig = {}): GasAppInstance {
     let req: CoreApiRequest;
     try {
       const rawBody = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
-      req = JSON.parse(rawBody) as CoreApiRequest;
+      const parsed: unknown = JSON.parse(rawBody);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('請求主體必須為 JSON 物件');
+      }
+      req = parsed as CoreApiRequest;
       req.httpMethod = 'POST';
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);

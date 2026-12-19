@@ -52,6 +52,7 @@ export function coreReadBundle(
     if (!item || !item.key || !item.zone || !item.fileName) {
       return;
     }
+    let safeName: string;
     try {
       if (item.zone === 'member') {
         coreAssertMinRole(ctx, 'MEMBER');
@@ -60,13 +61,13 @@ export function coreReadBundle(
       } else if (item.zone === '_vault') {
         coreAssertMinRole(ctx, 'ADMIN');
       }
-    } catch (authErr: unknown) {
-      const parsed = coreParseErrorCodeAndMessage(authErr, CORE_ERRORS.ERR_CORE_AUTHZ_FORBIDDEN);
+      safeName = baseAssertSafeFileName(item.fileName);
+    } catch (itemErr: unknown) {
+      const parsed = coreParseErrorCodeAndMessage(itemErr, CORE_ERRORS.ERR_CORE_AUTHZ_FORBIDDEN);
       resultMap[item.key] = { ok: false, code: parsed.code, data: null };
       return;
     }
 
-    const safeName = baseAssertSafeFileName(item.fileName);
     const readRes = baseReadJson(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, item.zone, safeName);
     resultMap[item.key] = readRes.ok
       ? {

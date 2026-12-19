@@ -31,9 +31,9 @@
 
 - [x] **解耦 CI 腳本並標準化 AI 設定目錄為 `.agents/`**
   - 已將 `audit-gas-rules.js` 與 `audit-docs-sync.js` 移至 `scripts/`，由 `package.json`（`lint:gas`、`lint:docs`）統一呼叫，並完成 `.agents/` 目錄標準化。
-- [ ] **擴充 `core/` 與 E2E 測試密度**
-  - **位置**：`tests/unit/core/`、`tests/e2e/`
-  - **建議修法**：針對 28 個內建 Action、`scheduler.ts` 與 `sheet-sync.ts` 異常恢復分支補齊單元測試。（註：`src/base/index.ts` 標頭已修正為 20 支。）
+- [ ] **補齊 E2E 雲端實機測試**
+  - **位置**：`tests/e2e/`
+  - **建議修法**：建立實際 GAS 環境煙霧測試腳本。（註：`tests/unit/core/` 已補齊跨階層設備保護、獨立 RBAC/唯讀防禦、`personalScoped` Fail-Closed、Fail-Fast 配額保護、`sheet-sync` 冪等鍵與 `scheduler` 異常隔離測試；`src/base/index.ts` 標頭已修正。）
 - [ ] **決議 `docs/custom/` 下游範本去留**
   - **位置**：`docs/custom/`（7 支 `.example` 檔案）
   - **待決事項**：待核心專案主體定案後，決定保留於核心倉庫、移入 `examples/minimal-app/` 或獨立為下游模板／Antigravity Plugin。

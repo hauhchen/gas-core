@@ -1,6 +1,6 @@
 /**
  * @layer base
- * @responsibility Tier 1 基礎底座公開 API 統一匯出（gas-core/base，共 20 支純粹基礎原語模組，不含上層排程編排）
+ * @responsibility Tier 1 基礎底座公開 API 統一匯出（gas-core/base，共 21 支純粹基礎原語模組，不含上層排程編排）
  * @sideEffects 無
  * @invariants 僅做純 re-export，禁止包含任何邏輯或頂層副作用
  */
@@ -15,6 +15,7 @@ export * from './config';
 export * from './crypto';
 export * from './drive-fs';
 export * from './history-snapshot';
+export * from './idempotency';
 export * from './json-utils';
 export * from './lock';
 export * from './logger';

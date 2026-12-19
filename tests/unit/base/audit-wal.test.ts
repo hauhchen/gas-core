@@ -3,6 +3,7 @@ import {
   BASE_DEFAULTS,
   baseAppendAuditLog,
   baseFlushAuditLogsToSheet,
+  baseGetAuditPendingFolder,
   baseReadArchivedAuditLogs,
   baseReadAuditLogs,
   baseReadPendingAuditLogs,
@@ -113,5 +114,100 @@ describe('base/audit WAL (Hot Buffer -> Cold Google Sheet)', () => {
 
     const combined = baseReadAuditLogs('site', 'default', 10);
     expect(combined.map((r) => r.eventId)).toEqual(['evt-hot', 'evt-old']);
+  });
+
+  it('含部分毀損 JSONL 行的小檔應正常歸檔有效列，並將毀損行另存至 _audit-deadletter 並回報計數', () => {
+    const pendingFolder = baseGetAuditPendingFolder('site', 'default');
+    const validLine = JSON.stringify({
+      eventId: 'evt-good',
+      ts: '2026-12-18T09:00:00.000Z',
+      orgType: 'site',
+      tenantId: 'default',
+      action: 'GOOD_WRITE',
+      actor: 'editor@example.com',
+    });
+    pendingFolder.createFile(
+      'audit-pending-20261218-09-001.jsonl',
+      `${validLine}\n{broken-json-line\n[1,2,3]\n`,
+      'text/plain'
+    );
+
+    const flushRes = baseFlushAuditLogsToSheet('site', 'default');
+    expect(flushRes.filesFlushed).toBe(1);
+    expect(flushRes.rowsArchived).toBe(1);
+    expect(flushRes.malformedLines).toBe(2);
+    expect(flushRes.deadLetteredFiles).toBe(1);
+
+    const deadFiles = env.listFolderFileNames(['site', 'default', '_vault', BASE_DEFAULTS.VAULT_AUDIT_DEADLETTER_DIR]);
+    expect(deadFiles.length).toBe(1);
+    expect(deadFiles[0].startsWith('malformed-')).toBe(true);
+  });
+
+  it('整檔皆毀損的小檔應直接移入 _audit-deadletter，且不影響其他正常小檔歸檔', () => {
+    const pendingFolder = baseGetAuditPendingFolder('site', 'default');
+    pendingFolder.createFile('audit-pending-20261218-08-001.jsonl', 'NOT_JSON\n{also-bad\n', 'text/plain');
+    baseAppendAuditLog('site', 'default', {
+      eventId: 'evt-ok',
+      ts: '2026-12-18T10:00:00.000Z',
+      action: 'HEALTHY_ACTION',
+      actor: 'ok@example.com',
+    });
+
+    const flushRes = baseFlushAuditLogsToSheet('site', 'default');
+    expect(flushRes.filesFlushed).toBe(1);
+    expect(flushRes.rowsArchived).toBe(1);
+    expect(flushRes.malformedLines).toBe(2);
+    expect(flushRes.deadLetteredFiles).toBe(1);
+
+    const remainingPending = env.listFolderFileNames([
+      'site',
+      'default',
+      '_vault',
+      BASE_DEFAULTS.VAULT_AUDIT_PENDING_DIR,
+    ]);
+    expect(remainingPending.length).toBe(0);
+
+    const deadFiles = env.listFolderFileNames(['site', 'default', '_vault', BASE_DEFAULTS.VAULT_AUDIT_DEADLETTER_DIR]);
+    expect(deadFiles.length).toBe(1);
+  });
+
+  it('單檔連續歸檔失敗達 maxRetries 次時應移入 _audit-deadletter 終止無限重試', () => {
+    baseAppendAuditLog('site', 'default', {
+      eventId: 'evt-poison',
+      ts: '2026-12-18T12:00:00.000Z',
+      action: 'POISON_ROW',
+      actor: 'poison@example.com',
+    });
+
+    const failingSink = {
+      appendBatch: () => {
+        throw new Error('Sheet cell limit exceeded');
+      },
+      readRecent: () => [],
+    };
+
+    const r1 = baseFlushAuditLogsToSheet('site', 'default', { sink: failingSink, maxRetries: 3 });
+    expect(r1.skippedFiles).toBe(1);
+    expect(r1.deadLetteredFiles).toBe(0);
+
+    const r2 = baseFlushAuditLogsToSheet('site', 'default', { sink: failingSink, maxRetries: 3 });
+    expect(r2.skippedFiles).toBe(1);
+    expect(r2.deadLetteredFiles).toBe(0);
+
+    const r3 = baseFlushAuditLogsToSheet('site', 'default', { sink: failingSink, maxRetries: 3 });
+    expect(r3.skippedFiles).toBe(1);
+    expect(r3.deadLetteredFiles).toBe(1);
+
+    // 確認壞檔已移出 _audit-pending 並進入 _audit-deadletter
+    const remainingPending = env.listFolderFileNames([
+      'site',
+      'default',
+      '_vault',
+      BASE_DEFAULTS.VAULT_AUDIT_PENDING_DIR,
+    ]);
+    expect(remainingPending.length).toBe(0);
+
+    const deadFiles = env.listFolderFileNames(['site', 'default', '_vault', BASE_DEFAULTS.VAULT_AUDIT_DEADLETTER_DIR]);
+    expect(deadFiles.length).toBe(1);
   });
 });

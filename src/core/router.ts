@@ -1,12 +1,17 @@
 /**
  * @layer core
  * @responsibility Action Registry 命名空間防佔用組裝與 6 步安全 Middleware Pipeline 請求分派引擎
- * @sideEffects base/auth-token, base/auth-device-2fa, base/logger, core/analytics 與目標 Action handler
+ * @sideEffects base/auth-token, base/auth-device-2fa, base/idempotency, base/logger, core/analytics 與目標 Action handler
  * @invariants 必依 resolveAction -> auth -> device2fa -> guard -> metrics -> customMiddlewares -> handler 執行；未預期例外隱藏堆疊回傳 ERR_CORE_INTERNAL_ERROR
  */
 
 import { baseVerifyBoundDevice } from '../base/auth-device-2fa';
 import { baseVerifyGoogleIdToken } from '../base/auth-token';
+import {
+  baseClaimIdempotencyKey,
+  baseCompleteIdempotencyKey,
+  baseReleaseIdempotencyKey,
+} from '../base/idempotency';
 import { baseLogError } from '../base/logger';
 import type { BaseAuthContext, BaseVerifiedIdentity } from '../types/base';
 import type {
@@ -171,6 +176,64 @@ export function coreDispatchRequest(
       return next();
     };
 
+    // 4.5. Optional Idempotency Middleware（僅對寫入型 Action 且帶 idempotencyKey 啟用，位於權限通過之後防未授權污染快取）
+    const idempotencyMiddleware: CoreMiddleware = (mCtx, next) => {
+      const rawKey = typeof mCtx.request.idempotencyKey === 'string' ? mCtx.request.idempotencyKey.trim() : '';
+      if (!mCtx.actionDef.isWriteAction || !rawKey) {
+        return next();
+      }
+      if (rawKey.length > 128) {
+        throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, 'idempotencyKey 長度不可超過 128 字元');
+      }
+
+      const actorKey = (mCtx.ctx.identity && mCtx.ctx.identity.email) || 'anon';
+      const claim = baseClaimIdempotencyKey(
+        CORE_DEFAULTS.ORG_NAMESPACE,
+        mCtx.ctx.sitePath,
+        mCtx.actionName,
+        actorKey,
+        rawKey
+      );
+
+      if (claim.status === 'IN_FLIGHT') {
+        throw new GasAppError(
+          CORE_ERRORS.ERR_CORE_IDEMPOTENCY_IN_FLIGHT,
+          '相同 idempotencyKey 的請求正在處理中，請稍後重試'
+        );
+      }
+      if (claim.status === 'COMPLETED') {
+        if (claim.responseCached) {
+          return claim.cachedResult;
+        }
+        throw new GasAppError(
+          CORE_ERRORS.ERR_CORE_IDEMPOTENCY_CONFLICT,
+          '相同 idempotencyKey 的寫入請求已完成（回應過大未快取），請勿重複提交'
+        );
+      }
+
+      try {
+        const output = next();
+        baseCompleteIdempotencyKey(
+          CORE_DEFAULTS.ORG_NAMESPACE,
+          mCtx.ctx.sitePath,
+          mCtx.actionName,
+          actorKey,
+          rawKey,
+          output
+        );
+        return output;
+      } catch (err: unknown) {
+        baseReleaseIdempotencyKey(
+          CORE_DEFAULTS.ORG_NAMESPACE,
+          mCtx.ctx.sitePath,
+          mCtx.actionName,
+          actorKey,
+          rawKey
+        );
+        throw err;
+      }
+    };
+
     // 5. Metrics Middleware
     const metricsMiddleware: CoreMiddleware = (mCtx, next) => {
       coreIncrementSiteMetric(mCtx.ctx.sitePath, 'api.requests', 1);
@@ -190,6 +253,7 @@ export function coreDispatchRequest(
       authMiddleware,
       device2faMiddleware,
       guardMiddleware,
+      idempotencyMiddleware,
       metricsMiddleware,
       ...customMiddlewares,
     ];

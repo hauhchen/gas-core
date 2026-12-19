@@ -445,4 +445,117 @@ describe('core/router & security pipeline', () => {
       expect(parsed.code).toBe(CORE_ERRORS.ERR_CORE_INVALID_REQUEST);
     }
   });
+
+  it('選用冪等鍵中介層：寫入重試重放不重複執行、失敗自動釋放、未授權不污染快取、超長鍵與超大回應皆安全防呆', () => {
+    let createCalls = 0;
+    let shouldFail = true;
+
+    const { env, app, ownerAuth } = createBootstrappedApp({
+      actions: {
+        'app.ticket.create': {
+          minRole: 'EDITOR',
+          isWriteAction: true,
+          handler: (_ctx, payload) => {
+            createCalls += 1;
+            if (payload.failOnce && shouldFail) {
+              shouldFail = false;
+              throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, '暫時驗證失敗');
+            }
+            if (payload.huge) {
+              return { blob: 'H'.repeat(95000) };
+            }
+            return { ticketNo: `TK-${createCalls}`, title: payload.title };
+          },
+        },
+      },
+    });
+
+    // 1. 未授權請求帶相同 idempotencyKey 必在 guard 階段被拒，絕不污染快取
+    const unauthRes = app.dispatch({
+      action: 'app.ticket.create',
+      idempotencyKey: 'tk-idem-1',
+      payload: { title: '偷渡' },
+    });
+    expect(unauthRes.ok).toBe(false);
+    expect(unauthRes.code).toBe(CORE_ERRORS.ERR_CORE_AUTHZ_FORBIDDEN);
+
+    // 2. 首次呼叫執行並快取，第二次帶相同 idempotencyKey 直接重放而不重跑 handler
+    const first = app.dispatch({
+      action: 'app.ticket.create',
+      auth: ownerAuth,
+      idempotencyKey: 'tk-idem-1',
+      payload: { title: '第一張單' },
+    });
+    expect(first.ok).toBe(true);
+    expect(first.data).toEqual({ ticketNo: 'TK-1', title: '第一張單' });
+
+    const second = app.dispatch({
+      action: 'app.ticket.create',
+      auth: ownerAuth,
+      idempotencyKey: 'tk-idem-1',
+      payload: { title: '重試不應覆蓋' },
+    });
+    expect(second.ok).toBe(true);
+    expect(second.data).toEqual({ ticketNo: 'TK-1', title: '第一張單' });
+    expect(createCalls).toBe(1);
+
+    // 3. 寫入中途失敗必須釋放佔位，重試應可正常成功
+    const failedTry = app.dispatch({
+      action: 'app.ticket.create',
+      auth: ownerAuth,
+      idempotencyKey: 'tk-idem-retry',
+      payload: { title: '重試單', failOnce: true },
+    });
+    expect(failedTry.ok).toBe(false);
+    expect(failedTry.code).toBe(CORE_ERRORS.ERR_CORE_INVALID_REQUEST);
+
+    const recoveredTry = app.dispatch({
+      action: 'app.ticket.create',
+      auth: ownerAuth,
+      idempotencyKey: 'tk-idem-retry',
+      payload: { title: '重試單', failOnce: true },
+    });
+    expect(recoveredTry.ok).toBe(true);
+    expect(createCalls).toBe(3);
+
+    // 4. 超長 idempotencyKey（> 128 字元）應回 ERR_CORE_INVALID_REQUEST
+    const tooLong = app.dispatch({
+      action: 'app.ticket.create',
+      auth: ownerAuth,
+      idempotencyKey: 'k'.repeat(129),
+      payload: { title: '過長鍵' },
+    });
+    expect(tooLong.ok).toBe(false);
+    expect(tooLong.code).toBe(CORE_ERRORS.ERR_CORE_INVALID_REQUEST);
+
+    // 5. 鎖忙（模擬併發處理中）應回 ERR_CORE_IDEMPOTENCY_IN_FLIGHT
+    env.setLockBusy(true);
+    const inFlightRes = app.dispatch({
+      action: 'app.ticket.create',
+      auth: ownerAuth,
+      idempotencyKey: 'tk-idem-busy',
+      payload: { title: '併發中' },
+    });
+    env.setLockBusy(false);
+    expect(inFlightRes.ok).toBe(false);
+    expect(inFlightRes.code).toBe(CORE_ERRORS.ERR_CORE_IDEMPOTENCY_IN_FLIGHT);
+
+    // 6. 回應超過 90KB 時降級僅存已完成標記，重試回傳 ERR_CORE_IDEMPOTENCY_CONFLICT 防重複寫入
+    const hugeFirst = app.dispatch({
+      action: 'app.ticket.create',
+      auth: ownerAuth,
+      idempotencyKey: 'tk-idem-huge',
+      payload: { huge: true },
+    });
+    expect(hugeFirst.ok).toBe(true);
+
+    const hugeReplay = app.dispatch({
+      action: 'app.ticket.create',
+      auth: ownerAuth,
+      idempotencyKey: 'tk-idem-huge',
+      payload: { huge: true },
+    });
+    expect(hugeReplay.ok).toBe(false);
+    expect(hugeReplay.code).toBe(CORE_ERRORS.ERR_CORE_IDEMPOTENCY_CONFLICT);
+  });
 });

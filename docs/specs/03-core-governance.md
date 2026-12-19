@@ -37,6 +37,7 @@ export function exposeGasEntrypoints(app: GasAppInstance): void;
 4. **`guardMiddleware`**：依 Action Registry 的 `CoreActionDefinition` 統一檢查：
    - `isWriteAction === true` 且 `ctx.readOnlyMode === true` → 拋出 `ERR_CORE_READ_ONLY_MODE`
    - `minRole` 與 `requiresActiveAccount` → 呼叫 `coreAssertMinRole`（內含 `coreAssertAccountActive` 狀態檢核）
+   - （可選）若為寫入型 Action 且請求攜帶 `CoreApiRequest.idempotencyKey`（≤ 128 字元），於權限通過後啟用短時冪等鍵保護（委派 `base/idempotency.ts`）：重複重試重放快取回應、併發重入拋出 `ERR_CORE_IDEMPOTENCY_IN_FLIGHT`、超大回應重試拋出 `ERR_CORE_IDEMPOTENCY_CONFLICT`、執行失敗自動釋放佔位。
 5. **`metricsMiddleware`**：遞增 `api.requests` 計數指標。
 6. **（可選）下游 `config.middlewares`** → **`action.handler`**：呼叫目標 Action `handler(ctx, payload, auth)` 並封裝 `CoreApiResponse`。
 

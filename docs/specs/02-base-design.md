@@ -1,6 +1,6 @@
 # 02B — Tier 1 基礎底座設計邏輯與無環架構（`src/base/` Design）
 
-> **文件角色（設計與 DAG SSOT）**：本檔專責記錄 `src/base/` 的切分鐵則、21 檔無環 DAG、Runtime vs Audit Log 分流、WAL＋Sheet 冷熱歸檔與資安設計脈絡；公開原語完整清單請查 [02-base-primitives.md](./02-base-primitives.md)。
+> **文件角色（設計與 DAG SSOT）**：本檔專責記錄 `src/base/` 的切分鐵則、22 檔無環 DAG、Runtime vs Audit Log 分流、WAL＋Sheet 冷熱歸檔與資安設計脈絡；公開原語完整清單請查 [02-base-primitives.md](./02-base-primitives.md)。
 
 ---
 
@@ -14,7 +14,7 @@
 
 ---
 
-## 2. 嚴格無環依賴拓撲（21 支模組檔：20 支純原語 ＋ `index.ts`、零循環、零跨層回呼）
+## 2. 嚴格無環依賴拓撲（22 支模組檔：21 支純原語 ＋ `index.ts`、零循環、零跨層回呼）
 
 ```text
 第 0 層：src/types/error.ts & src/types/base.ts
@@ -23,10 +23,10 @@
           ▲                                 ▲
 第 2 層：logger.ts  crypto.ts  alert.ts  drive-fs.ts  rate-limit.ts  sheet-io.ts  trigger-ops.ts
           ▲           ▲          ▲          ▲              ▲
-第 3 層：history-snapshot.ts            audit-buffer.ts（Hot Path：64KB 輪轉小檔）
-          ▲                                 ▲
-第 4 層：storage.ts（CRUD＋軟刪除）     audit-archive.ts（Cold Path：批次歸檔至 Sheet）
-          ▲                                 ▲
+第 3 層：history-snapshot.ts  idempotency.ts  audit-buffer.ts（Hot Path：64KB 輪轉小檔）
+          ▲                                      ▲
+第 4 層：storage.ts（CRUD＋軟刪除）           audit-archive.ts（Cold Path：批次歸檔＋死信隔離）
+          ▲                                      ▲
 第 5 層：lock.ts  metrics.ts（90 天統計）  auth-token.ts  auth-device-2fa.ts  backup.ts  system-health.ts  ops-tools.ts
           ▲
        index.ts（統一匯出 gas-core/base）
@@ -59,6 +59,7 @@
         • 按年試算表：_vault/audit-log-YYYY（ID 快取 6 小時）
         • 按月分頁：YYYY-MM（首列凍結 8 欄表頭；逾 50,000 列自動切 YYYY-MM-p2）
      4. 確認寫入成功後立即移至垃圾桶（內建 4 分鐘軟上限，永不撞 GAS 6 分鐘硬逾時）
+     5. 壞檔與毀損行隔離：單檔連續失敗達 3 次或整檔無有效列時移入 `_vault/_audit-deadletter/`；部分毀損行亦另存留證並回報 `malformedLines` / `deadLetteredFiles`
 
 [統一即時查詢 — Tiered Read-Through Facade]
   └─ baseReadAuditLogs(limit)

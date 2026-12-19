@@ -62,6 +62,7 @@ export interface CoreAuthStatusResult {
 
 export interface CoreApiRequest {
   requestId?: string;
+  idempotencyKey?: string;
   sitePath?: string;
   action: string;
   lang?: string;

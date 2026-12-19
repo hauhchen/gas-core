@@ -5,7 +5,7 @@
  * @invariants 平時寫入嚴禁觸碰 SpreadsheetApp；單一緩衝檔不超過 64KB；鎖忙時降級獨立微檔確保零阻塞零遺失
  */
 
-import type { BaseAuditLogRecord } from '../types/base';
+import type { BaseAuditJsonlParseResult, BaseAuditLogRecord } from '../types/base';
 import { BASE_DEFAULTS, baseFormatErrorMessage } from './config';
 import { baseGetVaultSubfolder } from './drive-fs';
 import { baseLogWarn } from './logger';
@@ -17,6 +17,11 @@ const FLUSHING_SUFFIX = '.flushing.jsonl';
 /** 取得 _vault/_audit-pending/ 緩衝目錄 */
 export function baseGetAuditPendingFolder(orgType: string, tenantId: string): GoogleAppsScript.Drive.Folder {
   return baseGetVaultSubfolder(orgType, tenantId, BASE_DEFAULTS.VAULT_AUDIT_PENDING_DIR);
+}
+
+/** 取得 _vault/_audit-deadletter/ 死信隔離目錄 */
+export function baseGetAuditDeadletterFolder(orgType: string, tenantId: string): GoogleAppsScript.Drive.Folder {
+  return baseGetVaultSubfolder(orgType, tenantId, BASE_DEFAULTS.VAULT_AUDIT_DEADLETTER_DIR);
 }
 
 /** 將任意事件物件正規化為結構化 BaseAuditLogRecord */
@@ -167,9 +172,10 @@ export function baseSealPendingAuditChunks(
   return { sealedFiles, newlySealedCount };
 }
 
-/** 解析單一 JSONL 文字為 BaseAuditLogRecord 陣列 */
-export function baseParseAuditJsonlLines(rawText: string): BaseAuditLogRecord[] {
+/** 解析單一 JSONL 文字並同時回報毀損行清單（供冷歸檔死信隔離與告警使用） */
+export function baseParseAuditJsonlWithStats(rawText: string): BaseAuditJsonlParseResult {
   const records: BaseAuditLogRecord[] = [];
+  const malformedLines: string[] = [];
   const lines = String(rawText || '').split('\n');
   for (const rawLine of lines) {
     const trimmed = rawLine.trim();
@@ -177,15 +183,22 @@ export function baseParseAuditJsonlLines(rawText: string): BaseAuditLogRecord[] 
       continue;
     }
     try {
-      const parsed = JSON.parse(trimmed) as BaseAuditLogRecord;
-      if (parsed && typeof parsed === 'object') {
-        records.push(parsed);
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        records.push(parsed as BaseAuditLogRecord);
+      } else {
+        malformedLines.push(trimmed);
       }
     } catch {
-      // 略過毀損的單行紀錄，避免影響整批解析
+      malformedLines.push(trimmed);
     }
   }
-  return records;
+  return { records, malformedLines };
+}
+
+/** 解析單一 JSONL 文字為 BaseAuditLogRecord 陣列 */
+export function baseParseAuditJsonlLines(rawText: string): BaseAuditLogRecord[] {
+  return baseParseAuditJsonlWithStats(rawText).records;
 }
 
 /** 讀取 _audit-pending/ 內尚未歸檔的最新日誌（依時間倒序） */

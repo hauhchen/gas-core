@@ -317,6 +317,11 @@ export interface BaseAuditLogRecord {
   detail?: Record<string, unknown>;
 }
 
+export interface BaseAuditJsonlParseResult {
+  records: BaseAuditLogRecord[];
+  malformedLines: string[];
+}
+
 export interface BaseAuditArchiveSink {
   appendBatch: (orgType: string, tenantId: string, monthKey: string, records: BaseAuditLogRecord[]) => void;
   readRecent: (orgType: string, tenantId: string, monthKey: string, limit: number) => BaseAuditLogRecord[];
@@ -324,6 +329,7 @@ export interface BaseAuditArchiveSink {
 
 export interface BaseAuditFlushOptions {
   maxDurationMs?: number;
+  maxRetries?: number;
   sink?: BaseAuditArchiveSink;
 }
 
@@ -333,4 +339,14 @@ export interface BaseAuditFlushResult {
   rowsArchived: number;
   stoppedByTimeLimit: boolean;
   skippedFiles: number;
+  malformedLines: number;
+  deadLetteredFiles: number;
+}
+
+export type BaseIdempotencyStatus = 'CLAIMED' | 'IN_FLIGHT' | 'COMPLETED';
+
+export interface BaseIdempotencyCheckResult<T = unknown> {
+  status: BaseIdempotencyStatus;
+  responseCached: boolean;
+  cachedResult?: T;
 }

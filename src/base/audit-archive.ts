@@ -2,7 +2,7 @@
  * @layer base
  * @responsibility 冷路徑（Cold Path）稽核日誌批次歸檔至按年 Google Sheet（按月分頁、單頁 50,000 列續頁）與冷熱合併查詢
  * @sideEffects SpreadsheetApp, DriveApp (via drive-fs), CacheService, Utilities, Logger
- * @invariants 歸檔必經 baseSanitizeSheetCell 防公式注入；單次 setValues 批次寫入成功後才刪除小檔；遇 4 分鐘軟上限主動中止防逾時
+ * @invariants 歸檔必經 baseSanitizeSheetCell 防公式注入；單次 setValues 批次寫入成功後才刪除小檔；毀損行與連敗壞檔必隔離至 _audit-deadletter；遇 4 分鐘軟上限主動中止防逾時
  */
 
 import type {
@@ -11,7 +11,12 @@ import type {
   BaseAuditFlushResult,
   BaseAuditLogRecord,
 } from '../types/base';
-import { baseParseAuditJsonlLines, baseReadPendingAuditLogs, baseSealPendingAuditChunks } from './audit-buffer';
+import {
+  baseGetAuditDeadletterFolder,
+  baseParseAuditJsonlWithStats,
+  baseReadPendingAuditLogs,
+  baseSealPendingAuditChunks,
+} from './audit-buffer';
 import { BASE_DEFAULTS, baseBuildCacheKey, baseFormatErrorMessage } from './config';
 import { baseFindFileInFolder, baseGetTenantZoneFolder } from './drive-fs';
 import { baseSanitizeSheetCell } from './json-utils';
@@ -206,7 +211,46 @@ function resolveMonthKey(ts: string): string {
   return Utilities.formatDate(new Date(), BASE_DEFAULTS.TIMEZONE, 'yyyy-MM');
 }
 
-/** 冷路徑批次歸檔：將 _audit-pending/ 小檔封口並批次寫入 Google Sheet，成功後刪除小檔 */
+/** 將無法歸檔之小檔移至 _vault/_audit-deadletter/ 死信目錄 */
+function moveAuditFileToDeadletter(
+  orgType: string,
+  tenantId: string,
+  file: GoogleAppsScript.Drive.File,
+  reason: string
+): void {
+  const deadletterFolder = baseGetAuditDeadletterFolder(orgType, tenantId);
+  if (typeof file.moveTo === 'function') {
+    file.moveTo(deadletterFolder);
+  }
+  baseLogWarn('稽核小檔已移入死信隔離區', {
+    layer: 'base',
+    fileName: file.getName(),
+    reason,
+  });
+}
+
+/** 將單檔中毀損的 JSONL 行另存至 _vault/_audit-deadletter/ 供事後鑑識 */
+function archiveMalformedAuditLines(
+  orgType: string,
+  tenantId: string,
+  sourceFileName: string,
+  malformedLines: string[]
+): void {
+  const deadletterFolder = baseGetAuditDeadletterFolder(orgType, tenantId);
+  const stamp = Utilities.formatDate(new Date(), BASE_DEFAULTS.TIMEZONE, 'yyyyMMdd-HHmmss');
+  deadletterFolder.createFile(
+    `malformed-${stamp}-${sourceFileName}`,
+    `${malformedLines.join('\n')}\n`,
+    'text/plain'
+  );
+  baseLogWarn('稽核小檔含毀損 JSONL 行，已隔離至死信目錄', {
+    layer: 'base',
+    fileName: sourceFileName,
+    malformedCount: malformedLines.length,
+  });
+}
+
+/** 冷路徑批次歸檔：將 _audit-pending/ 小檔封口並批次寫入 Google Sheet，成功後刪除小檔，連敗或全損壞檔移入死信隔離區 */
 export function baseFlushAuditLogsToSheet(
   orgType: string,
   tenantId: string,
@@ -214,12 +258,16 @@ export function baseFlushAuditLogsToSheet(
 ): BaseAuditFlushResult {
   const startTimeMs = Date.now();
   const maxDurationMs = options?.maxDurationMs ?? BASE_DEFAULTS.AUDIT_FLUSH_SOFT_LIMIT_MS;
+  const maxRetries = Math.max(1, Number(options?.maxRetries ?? BASE_DEFAULTS.AUDIT_FLUSH_MAX_RETRIES));
   const sink = options?.sink ?? baseCreateGoogleSheetAuditSink();
+  const cache = CacheService.getScriptCache();
 
   const { sealedFiles, newlySealedCount } = baseSealPendingAuditChunks(orgType, tenantId);
   let filesFlushed = 0;
   let rowsArchived = 0;
   let skippedFiles = 0;
+  let malformedLines = 0;
+  let deadLetteredFiles = 0;
   let stoppedByTimeLimit = false;
 
   for (const file of sealedFiles) {
@@ -228,13 +276,23 @@ export function baseFlushAuditLogsToSheet(
       break;
     }
 
+    const retryKey = baseBuildCacheKey('AUTH', orgType, tenantId, `audit_retry_${file.getId()}`);
     try {
       const rawText = file.getBlob().getDataAsString('UTF-8');
-      const records = baseParseAuditJsonlLines(rawText);
+      const parsed = baseParseAuditJsonlWithStats(rawText);
+      const badCount = parsed.malformedLines.length;
+      malformedLines += badCount;
 
-      if (records.length > 0) {
+      if (parsed.records.length === 0 && badCount > 0) {
+        moveAuditFileToDeadletter(orgType, tenantId, file, `整檔無有效 JSONL 紀錄 (${badCount} 毀損行)`);
+        cache.remove(retryKey);
+        deadLetteredFiles += 1;
+        continue;
+      }
+
+      if (parsed.records.length > 0) {
         const groupedByMonth: Record<string, BaseAuditLogRecord[]> = {};
-        records.forEach((rec) => {
+        parsed.records.forEach((rec) => {
           const monthKey = resolveMonthKey(rec.ts);
           if (!groupedByMonth[monthKey]) {
             groupedByMonth[monthKey] = [];
@@ -250,15 +308,39 @@ export function baseFlushAuditLogsToSheet(
           });
       }
 
+      if (badCount > 0) {
+        archiveMalformedAuditLines(orgType, tenantId, file.getName(), parsed.malformedLines);
+        deadLetteredFiles += 1;
+      }
+
       file.setTrashed(true);
+      cache.remove(retryKey);
       filesFlushed += 1;
     } catch (err: unknown) {
       skippedFiles += 1;
-      baseLogWarn('歸檔稽核小檔失敗', {
-        layer: 'base',
-        fileName: file.getName(),
-        errorMessage: baseFormatErrorMessage(err),
-      });
+      const errMsg = baseFormatErrorMessage(err);
+      const nextRetry = Number.parseInt(cache.get(retryKey) || '0', 10) + 1;
+      if (nextRetry >= maxRetries) {
+        try {
+          moveAuditFileToDeadletter(orgType, tenantId, file, `連續歸檔失敗 ${nextRetry} 次: ${errMsg}`);
+          cache.remove(retryKey);
+          deadLetteredFiles += 1;
+        } catch (dlErr: unknown) {
+          baseLogWarn('移入稽核死信目錄失敗', {
+            layer: 'base',
+            fileName: file.getName(),
+            errorMessage: baseFormatErrorMessage(dlErr),
+          });
+        }
+      } else {
+        cache.put(retryKey, String(nextRetry), BASE_DEFAULTS.CACHE_MAX_TTL_SEC);
+        baseLogWarn('歸檔稽核小檔失敗', {
+          layer: 'base',
+          fileName: file.getName(),
+          retryCount: nextRetry,
+          errorMessage: errMsg,
+        });
+      }
     }
   }
 
@@ -268,6 +350,8 @@ export function baseFlushAuditLogsToSheet(
     rowsArchived,
     stoppedByTimeLimit,
     skippedFiles,
+    malformedLines,
+    deadLetteredFiles,
   };
 }
 

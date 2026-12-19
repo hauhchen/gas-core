@@ -7,7 +7,7 @@
 ## 1. 本機安裝、驗證與綁定 `clasp`
 ```bash
 npm install
-npm run lint:gas && npm run typecheck && npm run test:unit
+npm run check
 npm run clasp:login
 npm run clasp:create
 ```

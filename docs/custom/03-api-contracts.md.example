@@ -4,4 +4,4 @@
 
 ## 1. `app.sample.upsert`（新增或更新業務項目）
 - **最低權限要求**：`EDITOR`（須通過設備 2FA 綁定）
-- **對應實作函式**：`src/30_app/20_AppActions.ts` → `appUpsertSampleAction_()`
+- **對應實作模組**：`src/actions/sample.ts` → `appCreateSampleActions()`（透過 `CoreActionDefinition` 註冊）

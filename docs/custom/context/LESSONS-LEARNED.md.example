@@ -6,5 +6,5 @@
 ---
 
 ## 1. GAS 執行環境與 API 避坑
-- **[範例] `CacheService` 單鍵 100KB 上限**：公開商品列表超過 50KB 時 `baseReadJson_` 會自動略過快取改讀 Drive；若列表持續成長，應在 `onAfterWrite_` 拆分為 `public-catalog-page-1.json` 分頁視圖。
-- **[範例] 多語系欄位投影**：SSOT 主檔統一存 `title` 與 `title--en`，切勿在 `onAfterWrite_` 提前把多語系壓平，應保留 `--en` 後綴讓 `coreProjectLang_` 依請求 `lang` 動態展開。
+- **[範例] `CacheService` 單鍵 100KB 上限**：公開商品列表超過 50KB 時 `baseReadJson` 會自動略過快取改讀 Drive；若列表持續成長，應在 `hooks.onAfterWrite` 拆分為 `public-catalog-page-1.json` 分頁視圖。
+- **[範例] 多語系欄位投影**：SSOT 主檔統一存 `title` 與 `title--en`，切勿在 `hooks.onAfterWrite` 提前把多語系壓平，應保留 `--en` 後綴讓 `baseProjectJsonLang` 依請求 `lang` 動態展開。

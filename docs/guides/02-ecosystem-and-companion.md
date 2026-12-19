@@ -1,11 +1,11 @@
 # 02 — 系統配套機制與運維工具（Companion Ecosystem）
 
-> **文件定位**：說明 `gas-app` 核心引擎之外，前後端協作、本機維運腳本、測試與資安配套機制。
+> **文件定位**：說明 `gas-core` 核心引擎之外，前後端協作、本機維運腳本、測試與資安配套機制。
 
 ---
 
 ## 1. 前後端解耦與雙入口 PWA 配套
-`gas-app` 為純無頭後端（Headless JSON API），不負責渲染網頁 HTML，建議搭配以下前端架構：
+`gas-core` 為純無頭後端（Headless JSON API），不負責渲染網頁 HTML，建議搭配以下前端架構：
 - **公開與會員前台 PWA（`index.html`）**：
   - 託管於免費靜態 CDN（如 Cloudflare Pages、Vercel、GitHub Pages）。
   - 首屏直接讀取 `public/` 公開視圖（零登入 SDK 負擔）；點擊會員登入後才按需載入 Google GIS SDK 取得 `id_token`，解鎖 `member/` 專屬內容。
@@ -22,13 +22,13 @@
 - **`npm run ops:decrypt`（`scripts/decrypt-backup.js`）**：
   - **用途**：離線災難復原工具。當管理者收到每週異地備份壓縮檔（`.zip`）後，可在斷網本機還原 `_vault/*.enc.json` 密文。支援單一金鑰（`--key=<B64>`）、多版本輪換金鑰（`--keys=v1:<B64>,v2:<B64>`）與金鑰檔（`--key-file=keys.json`），且具單檔容錯與失敗彙報機制。
 - **`npm run ops:demo`（`scripts/local-demo-server.js`）**：
-  - **用途**：本機離線展示與開發模擬伺服器。無需連網即可掛載範例資料夾模擬 `gas-app` API 回應（內建防目錄穿越、5MB Body 上限、GET 白名單與治理 Actions 模擬），適合展場無網環境展示或前端離線開發。
+  - **用途**：本機離線展示與開發模擬伺服器。無需連網即可掛載範例資料夾模擬 `gas-core` API 回應（內建防目錄穿越、5MB Body 上限、GET 白名單與治理 Actions 模擬），適合展場無網環境展示或前端離線開發。
 
 ---
 
 ## 3. 資安與災難復原配套（3-2-1 金鑰保存與緊急救援）
 - **Fail-Closed 身份驗證守門（`GBASE:SYS:GOOGLE_CLIENT_ID`）**：
-  - `baseVerifyGoogleIdToken_` 強制比對 `aud` 與 `iss`，部署上線前**必須**於 GAS 指令碼屬性設定 `GBASE:SYS:GOOGLE_CLIENT_ID`，未設定時將拒絕所有 Google 登入請求（詳見 `docs/guides/05-deployment-checklist.md`）。
+  - `baseVerifyGoogleIdToken` 強制比對 `aud` 與 `iss`，部署上線前**必須**於 GAS 指令碼屬性設定 `GBASE:SYS:GOOGLE_CLIENT_ID`，未設定時將拒絕所有 Google 登入請求（詳見 `docs/guides/05-deployment-checklist.md`）。
 - **Split-Storage 金鑰隔離**：
   - 加密後的 `.enc.json` 存放在 Google Drive（與每週備份壓縮檔中），但主金鑰（`GBASE:<rootNs>:MASTER_KEY_V1` 等）永遠只存在 GAS `PropertiesService` 中，**備份檔永遠不包含主金鑰**。
 - **12 碼離線緊急救援碼（Recovery Code）**：
@@ -39,11 +39,10 @@
 ---
 
 ## 4. Antigravity (`agy`) AI 協作與自動化測試配套
-- **三層 AI 治理體系（Rules + Workflows + Skills）**：
-  - **Rules（`.agent/rules/`）**：常駐核心紅線與命名契約。
-  - **Workflows（`.agent/workflows/`）**：手動觸發的標準作業流（`/pre-dev-check`、`/new-app-action`、`/handoff`、`/verify-and-test`）。
-  - **Skills（`.agent/skills/`）**：依意圖自動展開的專業技能包（含 `gas-v8-guard` 靜態規則掃描腳本、`gas-ssot-builder`、`gas-ops-debugger`、`gas-upstream-sync`）。
-- **跨平台雙層單元測試與 CI**：
-  - 透過 `scripts/run-tests.js` 跨平台驅動 `node --test`（相容 Git Bash / PowerShell / Linux / macOS），並提供共用記憶體版 GAS Runtime Mock（`tests/helpers/gas-mock-env.js`）。
-  - `tests/unit/core/`：驗證上游底座與核心治理引擎；`tests/unit/custom/`：驗證下游實作專案的自訂商業邏輯。
-  - `.github/workflows/ci.yml`：每次 Push / PR 自動執行 `lint:gas`、`typecheck`（`strict: true`）與 `test:unit`。
+- **三層 AI 治理體系（Rules + Skills + Lifecycle Hooks）**：
+  - **Rules（`AGENTS.md`）**：常駐單一真相最高規範（詳細命名契約按需查閱 `docs/specs/05-naming-conventions.md`）。
+  - **Skills（`.agent/skills/`）**：兼具語意自動觸發與 `/<skill>` 斜線指令的模組化技能包（`pre-dev-check`、`gas-core-dev`、`gas-v8-guard`、`gas-code-review`、`gas-ssot-builder`、`gas-ops-debugger`、`gas-upstream-sync`、`handoff`）。
+  - **Lifecycle Hooks（`.agent/hooks.json`）**：於 `PreToolUse` 系統層級強制攔截 `push` / `deploy` 指令，確保未經人工確認不得推送至 GAS 雲端。
+- **自動化單元測試、打包驗證與品質閘門**：
+  - 採用 **Vitest**（`npm run test:unit`）搭配記憶體版 GAS Runtime Mock（`tests/helpers/gas-mock.ts`），涵蓋 `tests/unit/base/`、`tests/unit/core/` 與 `tests/unit/build/`（含打包後 `Code.js` 於 Node `vm` 沙盒端到端驗證）。
+  - 透過單一品質閘門 `npm run check` 串聯 `lint:gas` → `typecheck`（`strict: true`）→ `test:unit` → `build:lib` → `build:gas`；CI 流程定義於 `.github/workflows/ci.yml`。

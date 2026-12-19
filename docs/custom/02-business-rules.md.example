@@ -4,4 +4,4 @@
 
 - `DRAFT` → `OPEN`：僅 `EDITOR` 以上可發布，且 `quota` 必須大於 `0`。
 - `OPEN` → `CLOSED`：名額額滿或活動截止時切換為 `CLOSED`。
-- `CLOSED` → `DRAFT`：**禁止逆向退回草稿**（違反時於 `onBeforeValidate_` 拋出 `ERR_APP_INVALID_STATE_TRANSITION`）。
+- `CLOSED` → `DRAFT`：**禁止逆向退回草稿**（違反時於 `hooks.onBeforeValidate` 拋出 `ERR_APP_INVALID_STATE_TRANSITION`）。

@@ -1,6 +1,6 @@
 # 04 — 前端 PWA 輕量串接 SDK 範本（`gas-client.js`）
 
-> **文件定位**：提供零依賴純原生 JavaScript 前端串接範本，封裝 `POST text/plain;charset=utf-8`（繞過 CORS 預檢）、草稿無變更過濾（No-Op Filter）、60 秒編輯鎖心跳續命與離線 Demo 切換。
+> **文件定位（獨立前端專案參考範本）**：本檔提供給獨立前端 PWA 專案複製使用的零依賴原生 JavaScript 呼叫器範本（**非 `gas-core` 後端套件原始碼**），封裝 `POST text/plain;charset=utf-8`（繞過 CORS 預檢）、草稿無變更過濾（No-Op Filter）、60 秒編輯鎖心跳續命與離線 Demo 切換。
 
 ---
 
@@ -10,7 +10,7 @@
 
 ```javascript
 /**
- * gas-app 前端輕量 API 客戶端（支援雲端 GAS Web App 與本機離線 Demo 伺服器）
+ * gas-core 前端輕量 API 客戶端（支援雲端 GAS Web App 與本機離線 Demo 伺服器）
  */
 class GasAppClient {
   constructor({ endpointUrl, sitePath = 'default', lang = 'zh-TW' }) {

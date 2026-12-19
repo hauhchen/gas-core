@@ -1,6 +1,6 @@
 ---
 name: gas-ssot-builder
-description: 當使用者要求新增 SSOT 業務功能、建立資料模型、新增宣告式 API Action、實作資料寫入驗證鉤子或設定公開/會員視圖投影時自動觸發。
+description: "[下游業務專案專用] 當在獨立下游專案或 examples/ 內建立業務資料模型、新增 app.* 宣告式 Action、實作 CoreLifecycleHooks 或設定視圖投影時觸發。不適用於 gas-core 本倉 src/base/ 或 src/core/ 核心開發（本倉請用 gas-core-dev）。"
 ---
 
 # SSOT 業務功能與宣告式 Action 建構器（gas-ssot-builder）
@@ -11,7 +11,7 @@ description: 當使用者要求新增 SSOT 業務功能、建立資料模型、�
 
 ### 第 1 步：確認業務規格與資料契約
 1. 對齊該業務模組的 Data Schema、商業規則、API 負載契約與驗收標準（Given-When-Then）。
-2. 確認新 Action 命名遵守 `app.<domain>.<verb>`（嚴禁佔用核心 10 個保留命名空間）。
+2. 確認新 Action 命名遵守 `app.<domain>.<verb>`（嚴禁佔用核心 11 個保留命名空間）。
 
 ### 第 2 步：型別先行（`src/types.ts`）
 1. 定義標準 ESM `export interface` / `export type`：`App<Domain>Record`、`App<Action>Payload`、`App<Action>Result`（禁用 `enum`、`namespace` 與 `I` 前綴）。
@@ -40,4 +40,5 @@ description: 當使用者要求新增 SSOT 業務功能、建立資料模型、�
    ```bash
    npm run check
    ```
-   並視需要執行 `/code-review`。
+   並視需要執行 `/gas-code-review`。
+3. **完成判定**：新增的 `app.*` Action、權限斷言、驗證／投影鉤子與對應 Vitest 案例皆通過 `npm run check`，且未佔用 11 個核心保留命名空間。

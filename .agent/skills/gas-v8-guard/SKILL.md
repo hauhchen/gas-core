@@ -1,19 +1,31 @@
 ---
 name: gas-v8-guard
-description: 當新增、修改或重構 src/ 內的 TypeScript 程式碼，或準備執行建置與部署前自動觸發。負責檢查 ESM 單向分層依賴、禁用 Node 內建模組、utils.ts 純函式紅線、AI-First 命名與 GAS bundle 入口驗證。
+description: 當在本倉修改或重構 src/ 內的 TypeScript 程式碼，或需要執行靜態守衛、測試與 GAS bundle 打包驗證時觸發（亦支援 /gas-v8-guard）。僅負責確定性檢查與品質閘門，不含語意安全審查（語意審查請用 gas-code-review）。
 ---
 
-# GAS ESM 語法與架構邊界靜態守衛（gas-v8-guard）
+# GAS ESM 語法、架構邊界靜態守衛與品質閘門（gas-v8-guard）
 
-## 執行步驟
-1. 執行靜態規則掃描腳本：`npm run lint:gas`
-2. 靜態守衛（`scripts/audit-gas-rules.js`）自動化檢核以下紅線：
-   - **單向分層依賴**：僅允許 `standalone.ts → core/ → base/ → types/`；禁止反向與循環依賴；`build/` 不可被執行期層級引用。
-   - **GAS 執行期純淨度**：`src/types/`、`src/base/`、`src/core/`、`src/standalone.ts` 禁止引入任何 Node 內建模組（`node:*`、`fs`、`crypto`、`path`、`http` 等）。
-   - **禁用語法**：禁止 `enum`、`namespace` 與舊版尾隨底線 `_` 命名；禁止頂層呼叫 GAS I/O 副作用。
-   - **純函式工具紅線**：`src/core/utils.ts` 禁止直接呼叫 Drive/Cache/Properties/Spreadsheet/Mail/UrlFetch/Lock/Session 等服務。
-   - **AI-First 命名與模組標頭**：檢查匯出函式前綴與標準動詞（禁止模糊動詞 `handle`/`process`/`do`/`manage`/`execute`）、模組頂部含 4 欄契約標頭（`@layer`、`@responsibility`、`@sideEffects`、`@invariants`）、單檔超過 420 行發出警告。
-3. 執行完整品質閘門（含嚴格型別檢查、Vitest 測試、ESM 套件編譯與 GAS 5 大頂層入口宣告驗證）：
+## 1. 確定性靜態守衛實際覆蓋範圍
+執行 `npm run lint:gas`（`.agent/skills/gas-v8-guard/scripts/audit-gas-rules.js`）實際自動化攔截以下 7 項：
+1. **檔案純淨度**：`src/` 僅允許 `.ts`、`.html` 與 `appsscript.json`。
+2. **跨層單向依賴**：禁止 `types/` 依賴上層、`base/` 依賴 `core/` 或 `build/`、`core/` 依賴 `build/`。
+3. **GAS 執行期純淨度**：非 `build/` 層禁止引入 Node 內建模組（`node:*`、`fs`、`crypto` 等）與 Node 全域物件（`process`、`Buffer`、`__dirname`、`__filename`）。
+4. **Zero-GAS-IO-in-Core 與純函式紅線**：`src/core/` 禁止直接呼叫底層 GAS 服務；`src/base/json-utils.ts` 與 `src/core/utils.ts` 禁止呼叫任何 GAS 服務。
+5. **禁用語法**：禁止 `enum`、`namespace` 與尾隨底線 `_` 函式名。
+6. **模糊動詞攔截**：禁止 `export function base|core(Handle|Process|Do|Manage|Execute)...`。
+7. **契約標頭與行數警戒**：強制頂部 20 行含 `@layer`、`@responsibility`、`@sideEffects`、`@invariants`；單檔逾 420 行發出警告。
+
+> **尚未自動化（交由 `/gas-code-review` 把關）**：檔名 `kebab-case`、一般匯出函式 `base*`/`core*` 前綴、常數單位後綴（`_MS`/`_SEC` 等）、檔案頂層副作用與同層循環依賴。
+
+## 2. 完整 5 關品質閘門、文件同步檢查與交付條件
+1. 執行完整品質閘門：
    ```bash
    npm run check
    ```
+   依序驗證 `lint:gas` → `typecheck` → `test:unit` → `build:lib` → `build:gas`（含 5 大 GAS 頂層入口宣告驗證）。
+2. 若本次同時異動 `docs/`、`AGENTS.md`、`README.md` 或 `.agent/`，加跑文件同步自檢（驗證 0 斷鏈、0 不存在符號／錯誤碼／Action、Skill frontmatter 一致）：
+   ```bash
+   node .agent/skills/gas-v8-guard/scripts/audit-docs-sync.js
+   ```
+3. 向使用者簡明回報各項檢查、測試與建置結果（未經使用者明確指示，嚴禁執行 `npm run push` 或 `npm run deploy`）。
+4. **完成判定**：5 關品質閘門（及適用的文件自檢）全數退出碼 `0`；若本次異動涉及安全、併發或公開契約，接著提示執行 `/gas-code-review`。

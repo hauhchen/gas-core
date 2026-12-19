@@ -2,9 +2,9 @@
 
 > **使用說明**：下游專案請將本檔複製為 `docs/custom/01-data-schema.md` 維護（保留 `.example` 範本）。
 
-| 分區 (`zone`) | 檔案名稱 (`fileName`) | 讀寫權限 | 對應 TS 介面 (`03_AppTypes.ts`) | 資料用途說明 |
+| 分區 (`zone`) | 檔案名稱 (`fileName`) | 讀寫權限 | 對應 TS 介面 (`src/types.ts`) | 資料用途說明 |
 | :--- | :--- | :--- | :--- | :--- |
-| `public` | `public-catalog.json` | 公開唯讀（自動投影） | `AppSampleItemRecord[]` | 前台免登入瀏覽之公開項目清單（由 `onAfterWrite_` 產出） |
+| `public` | `public-catalog.json` | 公開唯讀（自動投影） | `AppSampleItemRecord[]` | 前台免登入瀏覽之公開項目清單（由 `hooks.onAfterWrite` 產出） |
 | `member` | `member-records.json` | `MEMBER` (`ACTIVE`) 唯讀 | `AppSampleStoreDoc` | 會員登入後可查閱之專屬視圖（支援 `personalScoped` 過濾） |
 | `data` | `sample-items.json` | `EDITOR` 以上透過引擎寫入 | `AppSampleStoreDoc` | 業務主資料（SSOT），寫入時自動觸發樂觀鎖與寫前快照 |
-| `_vault` | `app-secrets.enc.json` | `ADMIN` 以上（自動加密） | `Record<string, any>` | 敏感業務參數或金鑰憑證（經 `10_BaseCrypto` 加密儲存） |
+| `_vault` | `app-secrets.enc.json` | `ADMIN` 以上（自動加密） | `Record<string, unknown>` | 敏感業務參數或金鑰憑證（經 `gas-core` 加密儲存） |

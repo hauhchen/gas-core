@@ -1,13 +1,12 @@
 # 02B — Tier 1 基礎底座設計邏輯與無環架構（`src/base/` Design）
 
-> **適用範圍**：`src/base/`（`gas-core/base`）最終定版設計理念、零排程純原語邊界、Runtime Log vs Audit Log 分流、WAL＋Sheet 冷熱歸檔與無環依賴拓撲（DAG）。
-> 函式簽章速查表請見 [02-base-primitives.md](./02-base-primitives.md)。
+> **文件角色（設計與 DAG SSOT）**：本檔專責記錄 `src/base/` 的切分鐵則、21 檔無環 DAG、Runtime vs Audit Log 分流、WAL＋Sheet 冷熱歸檔與資安設計脈絡；公開原語完整清單請查 [02-base-primitives.md](./02-base-primitives.md)。
 
 ---
 
 ## 1. `base` 層定位：純粹無編排的 GAS 基礎設施積木
 
-`src/base/` 封裝所有與 Google Apps Script (GAS V8) 與 Google Drive 互動的底層原子操作，使上層 **`src/core/` 達成 `Zero-GAS-IO-in-Core` 不變量**（不直接呼叫 `DriveApp`、`CacheService`、`PropertiesService`、`LockService`、`SpreadsheetApp`、`MailApp`、`UrlFetchApp`、`ScriptApp`；僅 `router.ts` 邊界使用 `ContentService`）。
+`src/base/` 封裝所有與 Google Apps Script (GAS V8) 與 Google Drive 互動的底層原子操作，使上層 **`src/core/` 達成 `Zero-GAS-IO-in-Core` 不變量**（不直接呼叫 `DriveApp`、`CacheService`、`PropertiesService`、`LockService`、`SpreadsheetApp`、`MailApp`、`UrlFetchApp`、`ScriptApp`；僅 `app-factory.ts` HTTP 邊界使用 `ContentService`）。
 
 ### 兩條黃金切分鐵則
 1. **資料層 vs 治理層**：不依賴 `CoreRequestContext`（RBAC 角色、帳號狀態、唯讀模式）與業務 `Hooks` 的資料存取、JSON 轉換、限流、指標與讀表，一律歸 `base`。
@@ -15,7 +14,7 @@
 
 ---
 
-## 2. 嚴格無環依賴拓撲（20 支模組檔含 `index.ts`、零循環、零跨層回呼）
+## 2. 嚴格無環依賴拓撲（21 支模組檔：20 支純原語 ＋ `index.ts`、零循環、零跨層回呼）
 
 ```text
 第 0 層：src/types/error.ts & src/types/base.ts

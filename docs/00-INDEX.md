@@ -4,30 +4,31 @@
 
 ---
 
-## 1. 遷移藍圖與專案指南（`docs/` & `docs/guides/`）
+## 1. 專案指南與待辦（`docs/guides/` & `docs/BACKLOG.md`）
 
-| 文件路徑 | 核心內容摘要 | 何時必須讀取？ |
-| :--- | :--- | :--- |
-| `docs/MIGRATION-PLAN.md` | 從舊版無模組 `gas-app` 遷移至 `gas-core` ESM 套件的新舊檔案對照與施工階段表 | 準備執行程式碼遷移重構或對照舊版函式名稱時 |
-| `docs/guides/01-use-cases.md` | 系統核心價值、四大典型落地情境（社團、電商、知識庫、無網展示）與不適用邊界 | 評估新業務專案是否適合採用 `gas-core` 時 |
-| `docs/guides/02-ecosystem-and-companion.md` | 前後端 PWA 雙入口配套、外部表單分流、離線解密／模擬 CLI 與 3-2-1 資安救援機制 | 規劃前端串接、表單匯入或離線災難復原流程時 |
-| `docs/guides/03-upgrade-and-lifecycle.md` | 金鑰輪換、跨帳號實例搬遷與版本生命週期管理（註：Git 依賴升級流程已更新見 `06-downstream-integration.md`） | 執行金鑰輪換或站台跨帳號遷移時 |
-| `docs/guides/04-frontend-client-sdk.md` | 前端 PWA 零依賴 `GasAppClient` 串接 SDK 範本（含 60s 心跳續鎖與草稿 No-Op 過濾） | 開發或串接前端 PWA 網頁時 |
-| `docs/guides/05-deployment-checklist.md` | GAS Web App 部署前檢核清單與環境屬性確認 | 準備首次部署或正式環境上線檢核時 |
-| `docs/guides/06-downstream-integration.md` | **下游業務專案透過 Git 依賴接入 `gas-core`**：ESM `import`、`createGasApp`、`gas-core/build` 與部署 SOP | 建立或升級使用 `gas-core` 的下游業務專案時 |
+| 文件路徑 | 視角標籤 | 核心內容摘要 | 何時必須讀取？ |
+| :--- | :---: | :--- | :--- |
+| `docs/guides/01-use-cases.md` | `[評估選型]` | 系統核心價值、四大典型落地情境（社團、電商、知識庫、無網展示）與不適用邊界 | 評估新業務專案是否適合採用 `gas-core` 時 |
+| `docs/guides/02-ecosystem-and-companion.md` | `[架構配套]` | 前後端 PWA 雙入口配套、外部表單分流、離線解密／模擬 CLI 與 3-2-1 資安救援機制 | 規劃前端串接、表單匯入或離線災難復原流程時 |
+| `docs/guides/03-upgrade-and-lifecycle.md` | `[維運演進]` | 下游套件版本升級、金鑰輪換、SSOT 資料演進與跨帳號實例搬遷 | 執行套件升級、金鑰輪換或站台跨帳號搬遷時 |
+| `docs/guides/04-frontend-client-sdk.md` | `[獨立前端範本]` | 前端 PWA 零依賴 `GasAppClient` 串接範本（非本倉後端碼，含 60s 心跳續鎖與草稿 No-Op 過濾） | 開發或串接獨立前端 PWA 網頁時 |
+| `docs/guides/05-deployment-checklist.md` | `[上線 SOP]` | GAS Web App 部署前檢核清單與環境屬性確認 | 準備首次部署或正式環境上線檢核時 |
+| `docs/guides/06-downstream-integration.md` | `[下游業務專案]` | 下游獨立倉庫透過 Git Tag 依賴接入 `gas-core`、ESM `import`、`createGasApp` 與 `gas-core/build` | 建立或升級使用 `gas-core` 的下游業務專案時 |
+| `docs/BACKLOG.md` | `[本倉待辦]` | 後續程式碼分支待辦與 GAS 平台限制強化備忘錄（P0～P2） | 規劃下一個修復或強化分支時 |
 
 ---
 
-## 2. 核心架構與模組規格（`docs/specs/`）
+## 2. 核心架構與模組規格（`docs/specs/` — 單一真相分工）
 
-| 文件路徑 | 對應程式碼層級 | 核心內容摘要 | 何時必須讀取？ |
+| 文件路徑 | 對應層級 / 角色 | 核心內容摘要 | 何時必須讀取？ |
 | :--- | :--- | :--- | :--- |
-| `docs/specs/01-architecture.md` | 全系統架構 | `gas-core` 套件拓撲、單向依賴、5 大輕量設計模式、`POST text/plain` 協定與 Drive 四分法 | 了解系統全貌、模組邊界、請求信封或 Drive 路徑時 |
-| `docs/specs/02-base-primitives.md` | `src/base/` | Tier 1 儲存策略（`BASE_ZONE_POLICIES`）、加密、90s 鎖、AuthN/2FA 與排程原語速查表 | 操作 Drive JSON、加解密、鎖或撰寫底層測試時 |
-| `docs/specs/02-base-design.md` | `src/base/` | **Tier 1 基礎底座完整設計邏輯**：6 大痛點、5 層無環依賴 DAG、密碼學／配額防禦與依賴反轉詳解 | 理解 `base` 設計脈絡、修改底座原語或進行 AI Code Review 時 |
-| `docs/specs/03-core-governance.md` | `src/core/` | `createGasApp`、Middleware Pipeline、28 個宣告式 Action、`coreMutateSsot`、`scheduler.ts` 與 `GasAppError` | 註冊新 Action、擴充 Middleware 或實作生命週期鉤子時 |
-| `docs/specs/03-core-design.md` | `src/core/` | **Tier 2 核心引擎完整設計邏輯**：`Zero-GAS-IO-in-Core`、Zero Runtime Dependencies、2FA 防死鎖與無環 DAG | 理解 `core` 安全管線、修改治理引擎或進行 AI Code Review 時 |
+| `docs/specs/01-architecture.md` | 全系統總覽 | `gas-core` 套件拓撲、單向依賴、5 大輕量設計模式、`POST text/plain` 協定與 Drive 四分法 | 了解系統全貌、模組邊界、請求信封或 Drive 路徑時 |
+| `docs/specs/02-base-primitives.md` | `src/base/` `[API 速查 SSOT]` | Tier 1 公開原語與策略表完整清單 | 查詢 `base*` 函式名稱與可用原語時 |
+| `docs/specs/02-base-design.md` | `src/base/` `[設計與 DAG SSOT]` | Tier 1 切分鐵則、21 檔無環 DAG、Runtime vs Audit Log、WAL＋Sheet 冷熱歸檔與資安設計 | 理解 `base` 設計脈絡、修改底座或 AI Code Review 時 |
+| `docs/specs/03-core-governance.md` | `src/core/` `[契約與 API SSOT]` | `createGasApp`、6 步 Middleware 詳表、28 個 Action、`coreMutateSsot`、`scheduler.ts` 與 `CoreLifecycleHooks` | 註冊 Action、擴充 Middleware、查核心 API 或實作鉤子時 |
+| `docs/specs/03-core-design.md` | `src/core/` `[設計與 DAG SSOT]` | `Zero-GAS-IO-in-Core`、15 檔無環 DAG、2FA 防死鎖、11 保留命名空間與編輯鎖安全不變量 | 理解 `core` 安全動機、修改治理引擎或 AI Code Review 時 |
 | `docs/specs/04-build-and-packaging.md` | `src/build/` | `esbuild` + `esbuild-gas-plugin`、`gas-core` ESM 匯出、Git `prepare` 編譯、CLI 與 5 大 GAS 入口驗證 | 調整建置流程、打包設定或排查 GAS 入口宣告問題時 |
+| `docs/specs/05-naming-conventions.md` | 全系統命名契約 | ESM AI-First 命名詳表（檔名、函式前綴、標準動詞庫、單位後綴、錯誤碼與 4 欄契約標頭） | 新增檔案、公開 API、常數、型別或錯誤碼時 |
 
 ---
 
@@ -35,9 +36,8 @@
 
 | 文件路徑 | 狀態 | 核心決策摘要 | 何時必須讀取？ |
 | :--- | :---: | :--- | :--- |
-| `docs/adr/001-gas-global-naming.md` | **已取代** | 歷史決策：舊版 GAS 無打包全域命名與數字前綴（已由 ADR-002 取代） | 理解舊版 `00_types/`、`10_base/`、`20_core/` 設計背景時 |
-| `docs/adr/002-esm-bundle-architecture.md` | **現行** | 採用 ESM + `esbuild-gas-plugin` 獨立核心套件 `gas-core` 與 5 大輕量設計模式 | 設計模組邊界、新增對外 API 或評估是否引入新模式時 |
-| `docs/adr/003-ai-automated-code-review.md` | **現行** | 雙層 AI 自動化 Code Review 架構（`npm run check` 閘門 + `@invariants` + 宣告式 Action + 結構化報告） | 調整靜態守衛規則、撰寫模組標頭或執行／擴充 AI Review 時 |
+| `docs/adr/001-esm-bundle-architecture.md` | **現行** | 採用 ESM + `esbuild-gas-plugin` 獨立核心套件 `gas-core` 與 5 大輕量設計模式 | 設計模組邊界、新增對外 API 或評估是否引入新模式時 |
+| `docs/adr/002-ai-automated-code-review.md` | **現行** | 雙層 AI 自動化 Code Review 架構（`npm run check` 閘門 + `@invariants` + 宣告式 Action + 結構化報告） | 調整靜態守衛規則、撰寫模組標頭或執行／擴充 AI Review 時 |
 
 ---
 

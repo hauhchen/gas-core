@@ -1,6 +1,6 @@
 # 02 — Tier 1 基礎底座原語速查表（`src/base/` / `gas-core/base`）
 
-> **AI 開發指引**：上層 `src/core/` 與業務專案須遵守 **`Zero-GAS-IO-in-Core`**，一律透過下列 `gas-core/base` 原語操作所有 GAS 與 Drive 資源。完整設計理念與無環依賴圖請參閱 [02-base-design.md](./02-base-design.md)。
+> **文件角色（API 速查 SSOT）**：本檔為 Tier 1 `gas-core/base` 公開匯出原語的唯一速查清單；上層 `src/core/` 與業務專案須遵守 **`Zero-GAS-IO-in-Core`**，一律透過下列原語操作 GAS 與 Drive。設計理念、WAL 流程與無環 DAG 請見 [02-base-design.md](./02-base-design.md)。
 
 ---
 
@@ -12,7 +12,7 @@
 ---
 
 ## 2. 密碼學、告警、共用限流與指標緩衝
-- **`crypto.ts`**：`baseEncryptJson`、`baseDecryptJson`、`baseGetMasterKey`、`baseRotateMasterKey`、`baseHashSha256Hex`、`baseIsConstantTimeEqualBytes`、`baseIsConstantTimeEqualStr`。
+- **`crypto.ts`**：`baseEncryptJson`、`baseDecryptJson`、`baseGetMasterKey`、`baseRotateMasterKey`、`baseGenerateUuid`、`baseHashSha256Hex`、`baseIsConstantTimeEqualBytes`、`baseIsConstantTimeEqualStr`。
 - **`alert.ts`**：`baseSendAlertOnce(alertCode, subject, body): boolean`（2 小時節流＋最低寄信配額底線保護）。
 - **`rate-limit.ts`**：`baseCheckRateLimit`、`baseConsumeRateLimit`、`baseIncrementRateCounter`、`baseResetRateCounter`（支援 `fixed` / `hour` / `day` 三種視窗與可選 `ScriptLock`）。
 - **`metrics.ts`**：`baseIncrementMetric`、`baseFlushDailyMetrics`（90 天自動裁切至 `_vault/_analytics-daily.json`）、`baseReadDailyMetrics`。
@@ -36,4 +36,4 @@
 - **`auth-device-2fa.ts`**：`BASE_APPROVED_DEVICES_FILE`、`baseGetApprovedDevicesStore`、`baseVerifyBoundDevice`、`baseRegisterApprovedDevice`、`baseSendEditorEmailOtp`、`baseVerifyEditorEmailOtp`、`baseUnlockAdminWithRecoveryCode`、`baseRevokeDevice`。
 - **`backup.ts`**：`baseListManagedTenants`、`baseSendBackupArchiveForTenants(targets)`（避開 Sheet 轉 PDF 雷區＋納入 `_audit-pending/`）。
 - **`system-health.ts`**：`BASE_HEARTBEAT_FILE`、`baseCheckAndIncrementWriteCircuit`、`baseGetRemainingMailQuota`、`baseVerifyMasterKeyAvailable`、`basePruneExpiredDevices`、`baseRecordSystemHeartbeat`、`baseCheckHeartbeatFreshness`。
-- **`ops-tools.ts`**：`baseEnsureSystemBootstrap`、`baseCreateOrUpdateTenant`、`baseUpdateTenantStatus`。
+- **`ops-tools.ts`**：`baseGetEffectiveUserEmail`、`baseEnsureSystemBootstrap`、`baseCreateOrUpdateTenant`、`baseUpdateTenantStatus`。

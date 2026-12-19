@@ -1,6 +1,6 @@
 ---
 name: gas-code-review
-description: 當使用者要求執行 Code Review、審查 PR/Diff、檢查安全漏洞或執行 /code-review 工作流時自動觸發。採用「雙層審查架構（Deterministic Gate + 5 大語意象限）」並輸出結構化分級報告。
+description: 當使用者要求執行 Code Review、審查 PR/Diff、檢查安全與併發漏洞或呼叫 /gas-code-review 時觸發。採用「雙層審查架構（Deterministic Gate + 5 大語意象限）」並輸出結構化分級報告；不適用於純功能規劃（規劃請用 pre-dev-check）。
 ---
 
 # AI 自動化 Code Review 技能（gas-code-review）
@@ -10,7 +10,7 @@ description: 當使用者要求執行 Code Review、審查 PR/Diff、檢查安�
 ---
 
 ## 0. 審查核心原則（高訊噪比、零廢話）
-1. **先跑確定性閘門，不搶機器工作**：先確認 `npm run check`（`lint:gas` → `typecheck` → `test` → `build:lib` → `build:gas`）狀態；凡屬格式、型別、依賴方向、命名等靜態工具已檢查的項目，**不得重複贅述**。
+1. **先跑確定性閘門，不搶機器工作、也絕不留盲區**：先確認 `npm run check`（`lint:gas` → `typecheck` → `test` → `build:lib` → `build:gas`）狀態；凡屬 `audit-gas-rules.js` 已自動檢核的項目（跨層依賴、禁 Node 模組、`Zero-GAS-IO-in-Core`、`enum`/`namespace`、標頭存在性）**不得重複贅述**；但下列**尚未自動化**的紅線仍須由本審查主動檢核：**檔案頂層副作用、同層內部循環依賴、檔名 `kebab-case`、一般匯出函式層級前綴與常數單位後綴（`_MS`/`_SEC`/`_BYTES`/`_LIMIT`）**。
 2. **以模組契約 `@invariants` 為錨點**：閱讀每個被修改檔案頂部的 `@layer`、`@responsibility`、`@sideEffects`、`@invariants`，優先驗證本次 diff 是否打破任何不變量。
 3. **只報真實風險，每條必附證據與修法**：每一則發現都必須包含「檔案與行號、嚴重度、違反的不變量或象限、具體修正方式」。
 
@@ -22,7 +22,7 @@ description: 當使用者要求執行 Code Review、審查 PR/Diff、檢查安�
 - 新增或修改的 Action 是否透過宣告式 `CoreActionDefinition` 正確設定 `minRole`、`isWriteAction` 與 `requiresActiveAccount`？
 - 所有寫入／刪除／管理操作是否必受 `readOnlyMode` 與寫入熔斷保護？是否可能由 `GET` 請求誤觸寫入？
 - `_vault` 區檔案讀寫是否至少要求 `ADMIN` 並維持加密策略（`BASE_ZONE_POLICIES._vault.encrypted === true`）？
-- 檔名與站台路徑是否皆經過 `coreAssertSafeFileName` / `coreNormalizeSitePath`，防範路徑穿越？
+- 檔名與站台路徑是否皆經過 `baseAssertSafeFileName` / `coreNormalizeSitePath`，防範路徑穿越？
 - 是否將機密資訊（主金鑰、Token、救援碼明文、未脫敏個資）寫入 `Logger` 或一般回傳訊息？
 
 ### 象限 B：併發、編輯鎖與寫入原子性（`CONCURRENCY`）
@@ -32,12 +32,16 @@ description: 當使用者要求執行 Code Review、審查 PR/Diff、檢查安�
 
 ### 象限 C：GAS V8 配額、效能與執行雷區（`GAS_RUNTIME`）
 - 是否在迴圈內重複呼叫 `DriveApp`、`SpreadsheetApp`、`PropertiesService`、`UrlFetchApp`（N+1 RPC 易觸發 GAS 6 分鐘執行上限）？
-- 放入 `CacheService` 的資料是否遵守 50KB 保護上限（GAS 硬上限 100KB）與 TTL 抖動策略？
-- 是否有檔案頂層執行副作用（導致每次冷啟動浪費配額或測試污染）？
-- 是否意外引入 Node 專屬語法或未受支援的 Web API（如 `Buffer`、`process`、`setTimeout`）於 GAS 執行期模組？
+- `CacheService.put()` 是否嚴格遵守 **TTL ≤ `21600` 秒（6 小時硬上限）**、鍵長 ≤ 250 字元、單值 ≤ 50KB 保護上限（GAS 硬上限 100KB）與 TTL 抖動策略？
+- `PropertiesService` 是否遵守單值 **≤ 9KB** / 總量 **≤ 500KB** 硬上限，未存放會隨業務無限成長的清單？
+- `Utilities.zip()` 與備份流程是否考量 GAS 50MB 壓縮記憶體與 20MB 郵件附件上限？
+- 是否有檔案頂層執行副作用，或依賴模組頂層全域變數保存跨請求持久化狀態（GAS 無長駐進程，冷啟動會清空）？
+- 是否意外引入 GAS V8 不支援的 Node 或 Web-only API（`Buffer`、`process`、`fetch`、`setTimeout`、`setInterval`、`URL`、`TextEncoder`、`crypto.randomUUID`）於 GAS 執行期模組？
+- 是否在 GAS 執行期層（`src/base/`、`src/core/`、下游 `actions/` 與 `hooks/`）誤用 `async` / 回傳 `Promise`（GAS Web App `doGet`/`doPost` 與觸發器皆為同步宿主，不會 `await` Promise）？
+- 若 `src/base/` 新增了新的 GAS 服務呼叫，是否同步核對 `src/appsscript.json` 的 `oauthScopes`（並記錄下游升級需同步更新 manifest）？
 
 ### 象限 D：外部協定與持久化資料相容性（`COMPATIBILITY`）
-- 是否破壞 `CoreApiRequest` / `CoreApiResponse` 欄位形狀、22 個核心內建 Action 名稱或既有錯誤碼語意？
+- 是否破壞 `CoreApiRequest` / `CoreApiResponse` 欄位形狀、28 個核心內建 Action 名稱或既有錯誤碼語意？
 - 是否破壞 Drive JSON 檔案結構或 `GAS-HMAC-CTR-SHA256` 加密信封格式（必須與 `scripts/decrypt-backup.js` 保持 100% 互通）？
 - 若變更 `gas-core` 公開匯出 API，是否同步更新型別契約、規格文件與版本升級說明？
 

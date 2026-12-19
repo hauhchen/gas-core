@@ -1,6 +1,6 @@
 # 06 — 下游業務專案接入 `gas-core` 指南（Git 依賴 ＋ ESM）
 
-本指南說明如何建立一個獨立的下游業務專案倉庫，透過 Git 依賴接入 `gas-core` 核心套件，並使用標準 ES Module（`import` / `export`）與內建打包工具完成開發、測試、AI Code Review 與 GAS 部署。
+> **文件定位（下游獨立業務專案專用）**：本指南說明如何建立一個獨立的下游業務專案倉庫，透過 Git Tag 依賴接入 `gas-core` 核心套件，並使用標準 ES Module（`import` / `export`）與內建打包工具完成開發、測試、AI Code Review 與 GAS 部署。
 
 ---
 
@@ -10,7 +10,7 @@
 
 ```json
 {
-  "name": "my-shop-gas-app",
+  "name": "my-shop-backend",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -40,7 +40,7 @@
 ## 2. 推薦的下游業務目錄結構
 
 ```text
-my-shop-gas-app/
+my-shop-backend/
 ├── package.json
 ├── tsconfig.json             # strict: true, moduleResolution: "bundler"
 ├── .clasp.json               # { "scriptId": "...", "rootDir": "dist" }

@@ -1,11 +1,11 @@
-# ADR-003：雙層 AI 自動化 Code Review 架構設計
+# ADR-002：雙層 AI 自動化 Code Review 架構設計
 
 - **狀態**：已採納（現行品質治理標準）
 
 ---
 
 ## 1. 背景與目標
-為讓 `gas-core` 與下游業務專案能導入 **AI 自動化 Code Review**（涵蓋本地 `/code-review` 與未來的 CI / PR Review Bot），必須避免常見的 LLM 審查痛點：
+為讓 `gas-core` 與下游業務專案能導入 **AI 自動化 Code Review**（涵蓋本地 `/gas-code-review` 與未來的 CI / PR Review Bot），必須避免常見的 LLM 審查痛點：
 - 重複挑剔排版、命名、型別等本應由工具自動攔截的噪音（高雜訊）。
 - 檔案過長或權限散落各處，導致 AI 漏看安全漏洞與併發不變量（低召回）。
 - 審查結論格式不一，無法被 CI 門檻解析。
@@ -26,7 +26,7 @@
 ### 決策 B：程式碼層級的 Review-Friendly 設計
 1. **機器可讀模組契約標頭**：所有 `src/**/*.ts` 檔案頂部強制宣告 `@layer`、`@responsibility`、`@sideEffects`、`@invariants`，AI Review 直接對照 diff 與 `@invariants` 核對違規。
 2. **宣告式 Action 權限註冊表**：以 `CoreActionDefinition` 集中宣告 `minRole`、`isWriteAction`、`requiresActiveAccount`，消除散落於各 service 的隱性權限檢查。
-3. **單檔粒度與純/不純分離**：目標單檔 ≤ 350 行（超過 420 行警告），原 405 行的 `25_BaseAuth2FA.ts` 拆分為 `auth-token.ts` 與 `auth-device-2fa.ts`，確保 AI 單次完整讀取無截斷。
+3. **單檔粒度與純/不純分離**：目標單檔 ≤ 350 行（超過 420 行警告），依單一職責拆分為精簡模組（例如將身分驗證拆為 `auth-token.ts` 與 `auth-device-2fa.ts`），確保 AI 單次完整讀取無截斷。
 
 ### 決策 C：統一嚴重度分級與結構化輸出
 - 固定四級：`P0 Blocker`（禁合）、`P1 Major`（強烈建議修正）、`P2 Minor`、`Nit`。

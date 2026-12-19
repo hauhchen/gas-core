@@ -8,19 +8,20 @@
 - **任務名稱**：（例如：實作活動報名與名額扣減 API）
 - **對應規格**：`docs/custom/02-business-rules.md`、`docs/custom/03-api-contracts.md`
 - **預計異動檔案**：
-  - `src/00_types/03_AppTypes.ts`
-  - `src/30_app/20_AppActions.ts`
-  - `tests/unit/custom/sample-actions.test.js`
+  - `src/types.ts`
+  - `src/actions/sample.ts`
+  - `src/hooks/index.ts`
+  - `tests/unit/sample-actions.test.ts`
 
 ---
 
 ## 2. 進度清單（Checklist）
 - [x] 確認資料結構與錯誤碼（`01-data-schema.md` / `02-business-rules.md`）
-- [x] 完成 `03_AppTypes.ts` 型別定義
-- [ ] 實作 `appUpsertSampleAction_()` 與 `onAfterWrite_` 視圖投影
-- [ ] 補齊 `tests/unit/custom/` 驗收測試並通過 `npm run lint:gas && npm run typecheck && npm run test:unit`
+- [x] 完成 `src/types.ts` 型別定義
+- [ ] 實作 `appCreateSampleActions` 與 `hooks.onAfterWrite` 視圖投影
+- [ ] 補齊 `tests/unit/` 驗收測試並通過 `npm run check`
 
 ---
 
 ## 3. 待決事項與交接備註（Handoff Notes）
-- 目前無阻塞點；下一個 Session 請直接從實作 `20_AppActions.ts` 開始。
+- 目前無阻塞點；下一個 Session 請直接從實作 `src/actions/sample.ts` 開始。

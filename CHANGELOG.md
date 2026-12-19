@@ -9,7 +9,7 @@
 ### Architecture & Packaging
 - 正式發佈獨立 ESM 核心套件 **`gas-core`**（執行期零第三方依賴 `Zero Runtime Dependencies`、TypeScript `strict: true`）。
 - 提供完整 `exports`（`.`、`./base`、`./core`、`./types`、`./build`）、完整 `.d.ts` 型別宣告、`prepare` 自動建置（支援下游 Git Tag 依賴即裝即用）與 3 支 CLI（`gas-core-build`、`gas-core-decrypt`、`gas-core-demo`）。
-- 確立 **ESM AI-First 命名規範**（無數字前綴與尾隨底線 `_`，保留 `base*`/`core*` 語意前綴，結構化 `GasAppError`）與 **4 欄機器可讀契約標頭**（`@layer`、`@responsibility`、`@sideEffects`、`@invariants`）。
+- 確立 **ESM AI-First 命名規範**（`kebab-case` 領域檔名、`base*`/`core*` 層級語意前綴、結構化 `GasAppError`）與 **4 欄機器可讀契約標頭**（`@layer`、`@responsibility`、`@sideEffects`、`@invariants`）。
 - 導入 **5 大輕量設計模式**：Facade + Factory（`createGasApp` / `exposeGasEntrypoints`）、Middleware Pipeline、Command + Registry（宣告式 Action 權限註冊表）、Template Method（`coreMutateSsot`）與 Strategy（`BASE_ZONE_POLICIES`、`CORE_EXPORT_STRATEGIES`、`BaseAuditArchiveSink`）。
 
 ### Tier 1 (`src/base/`)
@@ -26,4 +26,4 @@
 ### Build Tooling, Examples & Quality Gate
 - 新增 **`src/build/`（`gas-core/build`）**：封裝 `esbuild` + `esbuild-gas-plugin`、自動補齊並驗證 GAS 5 大頂層入口宣告、自動複製 `appsscript.json` / `.html`，以及 `src/standalone.ts` 獨立打包驗證入口。
 - 新增 **`examples/minimal-app/`** 下游業務專案最小接入範例。
-- 完成雙層 AI Code Review 體系：5 關確定性閘門 `npm run check`（`lint:gas` → `typecheck` → `test:unit` → `build:lib` → `build:gas`）＋ `gas-code-review` Skill / `/code-review` Workflow，以及 **15 支 Vitest 測試檔、45 個測試案例**（含 `Code.js` 於模擬 V8 沙盒端到端執行驗證）。
+- 完成雙層 AI Code Review 體系：5 關確定性閘門 `npm run check`（`lint:gas` → `typecheck` → `test:unit` → `build:lib` → `build:gas`）＋ `gas-code-review` Skill，以及 **15 支 Vitest 測試檔、45 個測試案例**（含 `Code.js` 於模擬 V8 沙盒端到端執行驗證）。

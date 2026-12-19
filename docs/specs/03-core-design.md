@@ -1,7 +1,6 @@
 # 03B — Tier 2 核心治理引擎設計邏輯與架構（`src/core/` Design）
 
-> **適用範圍**：`src/core/`（`gas-core/core`）完整設計理念、`Zero-GAS-IO-in-Core` 與 Zero Runtime Dependencies 原則、Middleware Pipeline、宣告式 Action Registry、排程編排與無環依賴拓撲（DAG）。
-> 原語與擴充契約速查表請見 [03-core-governance.md](./03-core-governance.md)。
+> **文件角色（設計與 DAG SSOT）**：本檔專責記錄 `src/core/` 的架構鐵則、15 檔無環 DAG 與關鍵安全設計動機；公開介面簽章、6 步 Middleware 詳表與 `CoreLifecycleHooks` 契約請查 [03-core-governance.md](./03-core-governance.md)。
 
 ---
 
@@ -17,7 +16,7 @@
 
 ---
 
-## 2. 嚴格無環依賴拓撲（14 支模組檔含 `index.ts`、單檔 ≤ 280 行）
+## 2. 嚴格無環依賴拓撲（15 支模組檔：14 支治理模組 ＋ `index.ts`，單檔目標 ≤ 350 / 警戒 420 行）
 
 ```text
 第 0 層：src/types/{error,base,core,app}.ts ＋ src/base/*
@@ -34,38 +33,32 @@
 第 5 層：sheet-sync.ts                 scheduler.ts（每日/每週排程與系統初始化編排）
      ▲                                      ▲
      └────────────────┬─────────────────────┘
-第 6 層：         router.ts（Middleware Pipeline ＋ 28 個宣告式內建 Action ＋ coreDispatchRequest）
-                      ▲
-第 7 層：      app-factory.ts（createGasApp ＋ exposeGasEntrypoints）
-                      ▲
-                   index.ts（統一匯出 gas-core/core）
+第 6 層：      built-in-actions.ts（28 個宣告式內建 Action 註冊清單）
+                       ▲
+第 7 層：         router.ts（6 步 Middleware Pipeline ＋ 保留命名空間防佔用 ＋ coreDispatchRequest）
+                       ▲
+第 8 層：      app-factory.ts（createGasApp ＋ exposeGasEntrypoints）
+                       ▲
+                    index.ts（統一匯出 gas-core/core）
 ```
 
 ---
 
-## 3. 五大關鍵安全與架構設計
+## 3. 五大關鍵安全與架構設計動機
 
-### 3.1 宣告式 Action 契約（Command + Registry）與 2FA 防死鎖開關
-每個 Action 必須以 `CoreActionDefinition` 顯式宣告安全屬性：
-- `minRole`：最低角色門檻（`GUEST` < `MEMBER` < `EDITOR` < `ADMIN` < `OWNER`）
-- `isWriteAction`：若為 `true`，系統處於 `readOnlyMode` 時於 Middleware 層直接拒絕
-- `requiresActiveAccount`：預設於 `minRole > GUEST` 時為 `true`，自動阻擋 `EXPIRED` 與 `SUSPENDED` 帳號
-- `allowGet`：預設 `false`；僅 `system.health` 與 `view.public` 開放 `GET`，防 CSRF 誤觸寫入
-- **`bypassDevice2fa`**：預設 `false`；**僅限 4 個解鎖入口（`auth.status`、`auth.sendOtp`、`auth.verifyOtp`、`auth.unlockRecovery`）開啟**，解決未綁定新設備陷入 2FA 死鎖問題，同時讓 AI Code Review 一眼驗出任何異常豁免。
+### 3.1 宣告式權限與 2FA 防死鎖不變量
+- 所有 Action 皆透過 `CoreActionDefinition`（完整介面見 [03-core-governance.md](./03-core-governance.md)）顯式宣告安全屬性，讓權限與唯讀守衛集中於 Middleware 層、杜絕散落於各 service 的隱性漏檢。
+- **`allowGet` 白名單不變量**：預設 `false`，僅 `system.health` 與 `view.public` 開放 `GET`，防範 CSRF 誤觸寫入。
+- **`bypassDevice2fa` 防死鎖不變量**：預設 `false`，**僅限 4 個解鎖入口（`auth.status`、`auth.sendOtp`、`auth.verifyOtp`、`auth.unlockRecovery`）開啟**，兼顧未綁定新設備可完成認證流程與讓 AI Code Review 一眼驗出任何異常豁免。
 
-### 3.2 精確排序的 Middleware Pipeline（責任鏈 6 步）
-1. **`resolveAction`**：先驗證 action 存在與 `GET` 白名單（非法請求在打外網驗 Token 前即快速拒絕，節省配額）。
-2. **`authMiddleware`**：有 `idToken` 時呼叫 `baseVerifyGoogleIdToken`（Fail-Closed）並解析站台白名單角色與 `hooks.onResolveUserRole`。
-3. **`device2faMiddleware`**：`role >= EDITOR` 且 `!actionDef.bypassDevice2fa` 時，強制驗證已綁定設備與穩定環境指紋。
-4. **`guardMiddleware`**：依 `actionDef` 統一執行 `readOnlyMode`、`coreAssertMinRole`、`coreAssertAccountActive`。
-5. **`metricsMiddleware`**：遞增 `api.requests` 計數。
-6. **下游 `config.middlewares` → `action.handler`**：執行核心或業務處理函式；捕捉未知例外時透過 `baseLogError` 記錄 `requestId` 並只回傳安全訊息 `ERR_CORE_INTERNAL_ERROR`（不外洩堆疊）。
+### 3.2 管線排序動機（Fail-Fast 節省配額）
+- 6 步管線（詳見 [03-core-governance.md](./03-core-governance.md)）刻意將 `resolveAction` 置於 `authMiddleware` 之前，使未知 Action 或非法 `GET` 在呼叫 `UrlFetchApp` 驗 Token 前即被拒絕，保護外部網路配額；未知例外統一由 `baseLogError` 記錄 `requestId` 並隱藏堆疊，僅對外回傳 `ERR_CORE_INTERNAL_ERROR`。
 
 ### 3.3 11 個核心保留命名空間保護（Fail-Fast）
-`createGasApp` 啟動期即檢核下游自訂 `actions`：若搶佔 `system.`、`auth.`、`authz.`、`view.`、`ssot.`、`lock.`、`audit.`、`history.`、`sheet.`、`export.`、`analytics.` 任一核心前綴，立即拋出 `GasAppError`。
+- `createGasApp` 啟動期即檢核下游自訂 `actions`：若搶佔 `system.`、`auth.`、`authz.`、`view.`、`ssot.`、`lock.`、`audit.`、`history.`、`sheet.`、`export.`、`analytics.` 任一核心前綴，立即拋出 `GasAppError`。
 
 ### 3.4 編輯鎖不可由前端繞過不變量
-`ssot.mutate` 路由入口強制傳入 `skipLockCheck: false`（絕不讀取前端 `payload.skipLockCheck`）；僅後端受控流程（`history.restore`、`sheet.commit`）可內部傳入 `skipLockCheck: true`。
+- `ssot.mutate` 路由入口強制傳入 `skipLockCheck: false`（絕不讀取前端 `payload.skipLockCheck`）；僅後端受控流程（`history.restore`、`sheet.commit`）可內部傳入 `skipLockCheck: true`。
 
-### 3.5 排程編排器（`scheduler.ts`）與業務排程鉤子
-排程流程統一於 `core/scheduler.ts` 編排，呼叫 `base` 純原語（`baseEnsureSystemBootstrap`、`baseEnsureDailyTrigger`、`baseEnsureWeeklyTrigger`、`baseFlushAuditLogsToSheet`、`baseFlushDailyMetrics`、`baseSendBackupArchiveForTenants` 等），並開放 `hooks.onDailyMaintenance(sitePath)` 與 `hooks.onWeeklyBackup()` 供下游業務專案無痛擴充定時任務。
+### 3.5 排程編排歸屬 `core`（依賴反轉）
+- 每日巡檢與每週備份涉及多模組串聯（快照、垃圾桶、WAL 歸檔、指標持久化、`dirtyFlag` 與下游業務排程鉤子），因此刻意不放在 Tier 1 `base`，而是由 `src/core/scheduler.ts` 統一編排並委派 `base` 純原語（完整函式簽章見 [03-core-governance.md](./03-core-governance.md)），確保 `base` 永遠保持無編排、無跨層回呼。

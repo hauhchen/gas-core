@@ -3,7 +3,7 @@
 > **使用說明**：下游專案請將本檔複製為 `docs/custom/context/FEATURE-MAP.md` 維護（保留 `.example` 範本）。
 > **AI 檢索指令**：修改或新增任何業務功能前，先查本表定位該模組在 5 個目錄中的對應檔案，確保型別、程式碼、契約與驗收測試同步更新。
 
-| 業務模組 (`Domain`) | 型別契約 (`src/00_types/`) | 程式碼實作 (`src/30_app/` ~ `90_*`) | 規格與契約 (`docs/custom/`) | 驗收與單元測試 (`tests/unit/custom/`) |
+| 業務模組 (`Domain`) | 型別契約 (`src/types.ts`) | 程式碼實作 (`src/`) | 規格與契約 (`docs/custom/`) | 驗收與單元測試 (`tests/unit/`) |
 | :--- | :--- | :--- | :--- | :--- |
-| **共用基礎層** (`common`) | `03_AppTypes.ts` | `03_AppUtils.ts`<br>`05_AppConfig.ts`<br>`10_AppProjection.ts` | `01-data-schema.md`<br>`02-business-rules.md` | `app-utils.test.js` |
-| **範例項目模組** (`sample`) | `03_AppTypes.ts` | `20_AppActions.ts` | `03-api-contracts.md`<br>`04-acceptance-criteria.md` | `sample-actions.test.js` |
+| **共用基礎層** (`common`) | `src/types.ts` | `src/utils.ts`<br>`src/config.ts`<br>`src/hooks/index.ts` | `01-data-schema.md`<br>`02-business-rules.md` | `app-utils.test.ts` |
+| **範例項目模組** (`sample`) | `src/types.ts` | `src/actions/sample.ts` | `03-api-contracts.md`<br>`04-acceptance-criteria.md` | `sample-actions.test.ts` |

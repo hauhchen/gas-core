@@ -47,5 +47,8 @@ npm run open
 
 ## 5. 發布 Web App 並完成 OWNER 首台設備 2FA 綁定
 1. 執行 `npm run deploy` 或於 GAS 編輯器點擊 **部署 → 新增部署作業 → 網頁應用程式**（執行身分：`我`、誰可以存取：`所有人`，已定義於 `src/appsscript.json`）。
-2. 透過 GET 呼叫 `<WEB_APP_URL>?action=system.health` 確認回傳 `{ "ok": true }`。
+2. 執行雲端實機煙霧測試（驗證 `system.health`、`GET` 白名單、`POST text/plain` 協定與訪客越權攔截）：
+   ```bash
+   npm run test:e2e -- --url=<WEB_APP_URL>
+   ```
 3. 管理員於前端後台以部署者帳號完成 Google 登入，透過 `auth.unlockRecovery` 輸入步驟 4 抄寫的 12 碼救援碼完成首台 `OWNER` 設備綁定，即可開始呼叫 `authz.whitelist.upsert` 管理白名單與核准其他管理員設備（`auth.approveDevice`）。

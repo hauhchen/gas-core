@@ -41,8 +41,8 @@
 
 ---
 
-## 4. 下游業務專案規格與動態上下文範本（`docs/custom/` — 參考範本）
+## 4. 下游業務專案規格與動態上下文範本（`examples/minimal-app/docs/`）
 
 供建立獨立下游業務專案時複製參考：
-- `docs/custom/01-data-schema.md.example` ~ `04-acceptance-criteria.md.example`
-- `docs/custom/context/FEATURE-MAP.md.example`、`ACTIVE-PLAN.md.example`、`LESSONS-LEARNED.md.example`
+- `examples/minimal-app/docs/01-data-schema.md.example` ~ `04-acceptance-criteria.md.example`
+- `examples/minimal-app/docs/context/FEATURE-MAP.md.example`、`ACTIVE-PLAN.md.example`、`LESSONS-LEARNED.md.example`

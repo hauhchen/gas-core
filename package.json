@@ -50,6 +50,7 @@
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit",
     "test:unit": "vitest run",
+    "test:e2e": "node tests/e2e/gas-webapp-smoke.mjs",
     "build:lib": "node scripts/build-lib.mjs",
     "build:gas": "node dist/lib/build/cli.mjs --entry=src/standalone.ts --outDir=dist/gas",
     "build": "npm run build:lib && npm run build:gas",

@@ -19,7 +19,6 @@ function walkMd(dir, out = []) {
     const absPath = path.join(absDir, entry.name);
     const relPath = path.relative(ROOT, absPath).replace(/\\/g, '/');
     if (entry.isDirectory()) {
-      if (relPath === 'docs/custom') continue;
       walkMd(relPath, out);
     } else if (entry.name.endsWith('.md')) {
       out.push(relPath);
@@ -92,7 +91,7 @@ for (const relFile of mdFiles) {
   // 2. 反引號專案路徑檢查
   for (const m of content.matchAll(/`((?:src|docs|\.agents|scripts|tests|examples)\/[A-Za-z0-9_./-]+\.(?:ts|js|mjs|md|json))`/g)) {
     const refPath = m[1];
-    if (refPath.includes('*') || refPath.includes('<') || refPath.startsWith('docs/custom/') || downstreamExamplePaths.has(refPath)) {
+    if (refPath.includes('*') || refPath.includes('<') || downstreamExamplePaths.has(refPath)) {
       continue;
     }
     if (!fs.existsSync(path.resolve(ROOT, refPath))) {

@@ -26,9 +26,7 @@
 
 - [x] **解耦 CI 腳本並標準化 AI 設定目錄為 `.agents/`**
   - 已將 `audit-gas-rules.js` 與 `audit-docs-sync.js` 移至 `scripts/`，由 `package.json`（`lint:gas`、`lint:docs`）統一呼叫，並完成 `.agents/` 目錄標準化。
-- [ ] **補齊 E2E 雲端實機測試**
-  - **位置**：`tests/e2e/`
-  - **建議修法**：建立實際 GAS 環境煙霧測試腳本。（註：`tests/unit/core/` 已補齊跨階層設備保護、獨立 RBAC/唯讀防禦、`personalScoped` Fail-Closed、Fail-Fast 配額保護、`sheet-sync` 冪等鍵與 `scheduler` 異常隔離測試；`src/base/index.ts` 標頭已修正。）
-- [ ] **決議 `docs/custom/` 下游範本去留**
-  - **位置**：`docs/custom/`（7 支 `.example` 檔案）
-  - **待決事項**：待核心專案主體定案後，決定保留於核心倉庫、移入 `examples/minimal-app/` 或獨立為下游模板／Antigravity Plugin。
+- [x] **補齊 E2E 雲端實機測試**
+  - 已建立零依賴實機煙霧測試腳本 `tests/e2e/gas-webapp-smoke.mjs`（支援 `npm run test:e2e -- --url=<WEB_APP_URL>` 或 `GAS_WEB_APP_URL` 環境變數），並附 `tests/unit/build/e2e-smoke.test.ts` 驗證腳本本體；部署清單 `docs/guides/05-deployment-checklist.md` 已同步納入試跑步驟。
+- [x] **決議 `docs/custom/` 下游範本去留**
+  - 已將 7 支下游業務規格與動態上下文範本搬移至 `examples/minimal-app/docs/`，維持核心套件 `docs/` 100% 純粹，並同步更新 `docs/00-INDEX.md`、`examples/minimal-app/README.md` 與 `scripts/audit-docs-sync.js`。

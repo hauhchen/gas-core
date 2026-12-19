@@ -20,7 +20,7 @@ export function exposeGasEntrypoints(app: GasAppInstance): void;
 - **`createGasApp(config)`**：
   1. 建立內建 **28 個核心治理 Action** 的宣告式註冊表（`CoreActionRegistry`）。
   2. 合併下游傳入之 `config.actions`；若嘗試覆寫核心 **11 個保留命名空間**（`system.*`、`auth.*`、`authz.*`、`view.*`、`ssot.*`、`lock.*`、`audit.*`、`history.*`、`sheet.*`、`export.*`、`analytics.*`）立即於啟動期拋出 `GasAppError`。
-  3. 綁定 `config.hooks`（`onBeforeValidate`、`onAfterWrite`、`onResolveUserRole`、`onDailyMaintenance`、`onWeeklyBackup`）與 `config.middlewares`。
+  3. 綁定 `config.hooks`（`onBeforeValidate`、`onAfterWrite`、`onResolveUserRole`、`onDailyMaintenance`、`onWeeklyBackup`、`onAlert`）與 `config.middlewares`。
   4. 回傳具備 `dispatch(req)`、`doGet(e)`、`doPost(e)` 等方法的 `GasAppInstance`。
 - **`exposeGasEntrypoints(app)`**：
   將 `doGet`、`doPost`、`initOrVerifySystem`、`runDailyMaintenanceJob`、`runWeeklyBackupJob` 掛載至 GAS 全域入口，供 `esbuild-gas-plugin` 自動生成頂層函式宣告。
@@ -93,5 +93,6 @@ export interface CoreLifecycleHooks {
   onResolveUserRole?: (email: string, sitePath: string) => CoreUserRole | null;
   onDailyMaintenance?: (sitePath: string) => void;
   onWeeklyBackup?: () => void;
+  onAlert?: (event: CoreAlertEvent) => void;
 }
 ```

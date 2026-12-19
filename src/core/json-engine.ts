@@ -24,7 +24,7 @@ import type {
 import { GasAppError } from '../types/error';
 import { coreAssertMinRole } from './authz';
 import { CORE_DEFAULTS, CORE_ERRORS } from './config';
-import { coreMarkBackupDirty } from './ops-service';
+import { coreMarkBackupDirty, coreNotifyAlertHook } from './ops-service';
 import { coreGetActorInfo, coreParseErrorCodeAndMessage } from './utils';
 
 /** 讀取單一 SSOT JSON 檔案並套用多語系投影 */
@@ -104,6 +104,14 @@ export function coreMutateSsot(
 
   const circuit = baseCheckAndIncrementWriteCircuit();
   if (!circuit.allowed) {
+    coreNotifyAlertHook(hooks, {
+      severity: 'CRITICAL',
+      code: BASE_ERRORS.ERR_BASE_CIRCUIT_OPEN,
+      source: 'ssot.mutate',
+      sitePath: ctx.sitePath,
+      message: '系統寫入頻率過高，已觸發寫入熔斷保護',
+      detail: { zone: opts.zone, fileName: safeName, currentCount: circuit.currentCount, limit: circuit.limit },
+    });
     throw new GasAppError(BASE_ERRORS.ERR_BASE_CIRCUIT_OPEN, '系統寫入頻率過高，已觸發熔斷保護');
   }
 

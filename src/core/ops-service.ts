@@ -13,6 +13,8 @@ import { baseLogWarn } from '../base/logger';
 import { basePurgeExpiredTrashFiles, baseReadJson, baseWriteJson } from '../base/storage';
 import { baseCheckHeartbeatFreshness, baseGetRemainingMailQuota } from '../base/system-health';
 import type {
+  CoreAlertEvent,
+  CoreLifecycleHooks,
   CoreOpsSettings,
   CorePurgeStorageResult,
   CoreRequestContext,
@@ -157,6 +159,29 @@ export function coreGetSystemMetrics(ctx: CoreRequestContext): CoreSystemMetrics
     dirtyFlag: ops.dirtyFlag,
     lastBackupAt: ops.lastBackupAt || null,
   };
+}
+
+/** 安全觸發下游 onAlert 告警鉤子（告警失敗絕不中斷主流程） */
+export function coreNotifyAlertHook(
+  hooks: CoreLifecycleHooks | undefined,
+  event: Omit<CoreAlertEvent, 'ts'>
+): void {
+  if (!hooks?.onAlert) {
+    return;
+  }
+  try {
+    hooks.onAlert({
+      ...event,
+      ts: new Date().toISOString(),
+    });
+  } catch (err: unknown) {
+    baseLogWarn('下游 onAlert 告警鉤子執行異常', {
+      layer: 'core',
+      code: event.code,
+      source: event.source,
+      errorMessage: baseFormatErrorMessage(err),
+    });
+  }
 }
 
 /** 空間瘦身工具：清理超量快照、超過 30 天軟刪除垃圾桶並即時歸檔待處理日誌（ADMIN 以上，受 readOnlyMode 保護） */

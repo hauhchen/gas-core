@@ -12,13 +12,17 @@
 - 新增 `.agents/hooks.json` 與 `.agents/hooks/guard-deploy.js`，於 `PreToolUse` 攔截部署指令（`clasp push/deploy`、`npm run push/deploy`）與高風險 Git 操作。
 - 新增 `docs/BACKLOG.md` 作為本倉工程待辦活文件，並補齊 `tests/unit/build/audit-gas-rules.test.ts` 驗證靜態守衛違規攔截。
 - 新增 `.gitattributes` 強制跨平台文本與 CLI 腳本統一為 LF 換行符，避免 Windows CRLF 破壞 shebang 或 ESM 測試轉譯；同步更新 `README.md` 測試數、6 關檢查與 GAS 適用邊界說明。
+- 新增 WAL 死信隔離機制（`_vault/_audit-deadletter/`、`baseGetAuditDeadletterFolder`、`baseParseAuditJsonlWithStats`）：單檔連續歸檔失敗達 3 次或全檔毀損自動移入死信隔離區，部分毀損行另存留證並回報 `malformedLines` / `deadLetteredFiles`。
+- 新增選用冪等鍵原語與中介層（`src/base/idempotency.ts` ＋ `CoreApiRequest.idempotencyKey`）：提供 `CLAIMED` / `IN_FLIGHT` / `COMPLETED` 狀態機、跨操作者 SHA-256 隔離、90KB 超大回應安全降級與 `ERR_CORE_IDEMPOTENCY_IN_FLIGHT` / `ERR_CORE_IDEMPOTENCY_CONFLICT` 錯誤碼。
+- 新增可插拔異常告警鉤子 `CoreLifecycleHooks.onAlert`（`CoreAlertEvent`、`coreNotifyAlertHook`），於 WAL 死信、每日巡檢異常、每週備份失敗與寫入熔斷時主動通知下游且確保例外隔離。
+- 新增可匯出測試夾具子入口 `gas-core/testing`（`src/testing/`），支援 `lockBusy` / `cacheQuotaExceeded` / `propertiesQuotaExceeded` / `driveQuotaExceeded` 故障注入，並於 `scripts/audit-gas-rules.js` 強制隔離禁止執行期層引用。
 
 ### Changed
 - 標準化 AI 協作目錄為 `.agents/`（8 支現代 Skills，移除舊版 workflows），並將靜態守衛與文件自檢腳本解耦至 `scripts/audit-gas-rules.js` 與 `scripts/audit-docs-sync.js`。
 - 升級 `scripts/audit-gas-rules.js` 至 10 項靜態檢查（新增 GAS 執行期封鎖 Web-only API 與 `async`、`kebab-case` 檔名及 `base*`/`core*`/`BASE_*`/`CORE_*` 匯出前綴檢查）；將 `npm run lint:docs` 正式納入 6 階段 `npm run check` 與 `.github/workflows/ci.yml`（`push` / `pull_request` 自動觸發）。
 - 將原 `docs/custom/` 下 7 份下游業務規格與動態上下文範本搬移至 `examples/minimal-app/docs/`，維持根目錄 `docs/` 100% 專注於 `gas-core` 核心套件文件。
 - 清除舊專案遷移遺留文件，重編 ADR（`001-esm-bundle-architecture.md`、`002-ai-automated-code-review.md`），並將 `naming-conventions.md` 納入 `docs/specs/05-naming-conventions.md`（同步修正 11 保留命名空間、28 個內建 Action、6 步 Middleware 管線等規格數據）。
-- 優化 `src/base/drive-fs.ts` 葉節點快取短路策略與 `src/core/router.ts` Fail-Fast 零 Drive RPC 驗證（未註冊 Action、方法不符、無效 Payload 於進認證前即拒絕）；單元測試擴充至 **17 支測試檔、56 個測試案例**。
+- 優化 `src/base/drive-fs.ts` 葉節點快取短路策略與 `src/core/router.ts` Fail-Fast 零 Drive RPC 驗證（未註冊 Action、方法不符、無效 Payload 於進認證前即拒絕）；單元測試擴充至 **19 支測試檔、65 個測試案例**。
 
 ### Fixed
 - 修復 `CacheService.put()` TTL 超過 GAS 21,600 秒（6 小時）硬上限之實機執行錯誤：新增 `CACHE_MAX_TTL_SEC = 21600`，調整 `ANALYTICS_BUCKET_TTL_SEC` 並於 `src/base/metrics.ts` 與 `src/base/rate-limit.ts` 統一 clamp。

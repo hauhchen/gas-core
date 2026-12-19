@@ -57,6 +57,7 @@ function getLayer(relFromSrc) {
   if (relFromSrc.startsWith('base/')) return 'base';
   if (relFromSrc.startsWith('core/')) return 'core';
   if (relFromSrc.startsWith('build/')) return 'build';
+  if (relFromSrc.startsWith('testing/')) return 'testing';
   return 'entry';
 }
 
@@ -100,19 +101,20 @@ function inspectFile(fullPath) {
     if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
 
     // 1. 檢查 import 依賴方向與禁用 Node 內建模組
+    const isNodeOnlyLayer = layer === 'build' || layer === 'testing';
     const importMatch = trimmed.match(/from\s+['"]([^'"]+)['"]/);
     if (importMatch) {
       const spec = importMatch[1];
-      if (layer !== 'build' && (spec.startsWith('node:') || NODE_BUILTINS.has(spec))) {
+      if (!isNodeOnlyLayer && (spec.startsWith('node:') || NODE_BUILTINS.has(spec))) {
         errors.push(`[禁用Node模組] ${relPath}:${lineNo} -> GAS 執行期禁止引入 Node 內建模組 "${spec}"`);
       }
-      if (layer === 'types' && /\.\.\/(base|core|build)\b/.test(spec)) {
+      if (layer === 'types' && /\.\.\/(base|core|build|testing)\b/.test(spec)) {
         errors.push(`[單向依賴違規] ${relPath}:${lineNo} -> types/ 不可依賴 "${spec}"`);
       }
-      if (layer === 'base' && /\.\.\/(core|build)\b/.test(spec)) {
+      if (layer === 'base' && /\.\.\/(core|build|testing)\b/.test(spec)) {
         errors.push(`[單向依賴違規] ${relPath}:${lineNo} -> base/ 不可反向依賴 "${spec}"`);
       }
-      if (layer === 'core' && /\.\.\/build\b/.test(spec)) {
+      if (layer === 'core' && /\.\.\/(build|testing)\b/.test(spec)) {
         errors.push(`[單向依賴違規] ${relPath}:${lineNo} -> core/ 不可依賴 "${spec}"`);
       }
     }
@@ -167,16 +169,16 @@ function inspectFile(fullPath) {
     if (layer === 'core' && GAS_IO_SERVICES.test(trimmed)) {
       errors.push(`[Zero-GAS-IO-in-Core] ${relPath}:${lineNo} -> core/ 層禁止直接呼叫底層 GAS 服務，請改用 base 原語`);
     }
-    if (layer !== 'build' && NODE_GLOBALS.test(trimmed)) {
+    if (!isNodeOnlyLayer && NODE_GLOBALS.test(trimmed)) {
       errors.push(`[禁用Node全域物件] ${relPath}:${lineNo} -> GAS 執行期禁止使用 process / Buffer / __dirname / __filename`);
     }
-    if (layer !== 'build' && WEB_ONLY_APIS.test(trimmed)) {
+    if (!isNodeOnlyLayer && WEB_ONLY_APIS.test(trimmed)) {
       errors.push(
         `[禁用Web-only API] ${relPath}:${lineNo} -> GAS V8 執行期不支援 fetch / setTimeout / setInterval / URL / TextEncoder / crypto.randomUUID`
       );
     }
-    if (layer !== 'build' && ASYNC_SYNTAX.test(trimmed)) {
-      errors.push(`[GAS同步模型違規] ${relPath}:${lineNo} -> GAS 執行期層禁止使用 async 函式（僅 src/build/ 允許）`);
+    if (!isNodeOnlyLayer && ASYNC_SYNTAX.test(trimmed)) {
+      errors.push(`[GAS同步模型違規] ${relPath}:${lineNo} -> GAS 執行期層禁止使用 async 函式（僅 src/build/ 與 src/testing/ 允許）`);
     }
   });
 }

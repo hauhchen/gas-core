@@ -27,7 +27,7 @@ import type {
 } from '../types/core';
 import { coreFlushSiteMetrics } from './analytics';
 import { CORE_DEFAULTS } from './config';
-import { coreIsBackupDirty, coreMarkBackupCompleted } from './ops-service';
+import { coreIsBackupDirty, coreMarkBackupCompleted, coreNotifyAlertHook } from './ops-service';
 
 /** 每日離峰健康巡檢編排（金鑰、寄信配額、過期設備、快照、垃圾桶、WAL 歸檔至 Sheet、指標持久化與下游鉤子） */
 export function coreRunDailyMaintenanceJob(hooks?: CoreLifecycleHooks): BaseDailyHealthReport {
@@ -64,6 +64,30 @@ export function coreRunDailyMaintenanceJob(hooks?: CoreLifecycleHooks): BaseDail
     try {
       const flushRes = baseFlushAuditLogsToSheet(tenant.orgType, tenant.tenantId);
       report.flushedAuditRows += flushRes.rowsArchived;
+
+      if (
+        flushRes.skippedFiles > 0 ||
+        flushRes.deadLetteredFiles > 0 ||
+        flushRes.malformedLines > 0 ||
+        flushRes.stoppedByTimeLimit
+      ) {
+        const walMsg = `租戶 ${tenant.orgType}:${tenant.tenantId} WAL 歸檔異常 (skipped=${flushRes.skippedFiles}, deadLetter=${flushRes.deadLetteredFiles}, malformed=${flushRes.malformedLines}, timeout=${flushRes.stoppedByTimeLimit})`;
+        report.issues.push(walMsg);
+        coreNotifyAlertHook(hooks, {
+          severity: flushRes.deadLetteredFiles > 0 ? 'ERROR' : 'WARN',
+          code: 'ALERT_CORE_WAL_FLUSH_DEGRADED',
+          source: 'scheduler.daily',
+          sitePath: tenant.tenantId,
+          message: walMsg,
+          detail: {
+            orgType: tenant.orgType,
+            skippedFiles: flushRes.skippedFiles,
+            deadLetteredFiles: flushRes.deadLetteredFiles,
+            malformedLines: flushRes.malformedLines,
+            stoppedByTimeLimit: flushRes.stoppedByTimeLimit,
+          },
+        });
+      }
     } catch (err: unknown) {
       report.issues.push(
         `租戶 ${tenant.orgType}:${tenant.tenantId} 稽核日誌歸檔失敗: ${baseFormatErrorMessage(err)}`
@@ -94,6 +118,20 @@ export function coreRunDailyMaintenanceJob(hooks?: CoreLifecycleHooks): BaseDail
     now,
   });
 
+  if (report.issues.length > 0) {
+    coreNotifyAlertHook(hooks, {
+      severity: report.issues.some((i) => i.includes('主金鑰')) ? 'CRITICAL' : 'WARN',
+      code: 'ALERT_CORE_DAILY_HEALTH_DEGRADED',
+      source: 'scheduler.daily',
+      message: `每日系統巡檢發現 ${report.issues.length} 項異常`,
+      detail: {
+        remainingMailQuota: report.remainingMailQuota,
+        tenantsChecked: report.tenantsChecked,
+        issues: report.issues,
+      },
+    });
+  }
+
   return report;
 }
 
@@ -112,8 +150,28 @@ export function coreRunWeeklyBackupJob(
       })
     : managedTenants;
 
-  const backupRes = baseSendBackupArchiveForTenants(targets);
+  let backupRes: ReturnType<typeof baseSendBackupArchiveForTenants>;
+  try {
+    backupRes = baseSendBackupArchiveForTenants(targets);
+  } catch (err: unknown) {
+    const errMsg = baseFormatErrorMessage(err);
+    baseLogWarn('每週異地備份執行異常', { layer: 'core', errorMessage: errMsg });
+    backupRes = { ok: false, message: `每週異地備份執行異常: ${errMsg}` };
+  }
   const clearedDirtySites: string[] = [];
+
+  if (!backupRes.ok) {
+    coreNotifyAlertHook(hooks, {
+      severity: 'ERROR',
+      code: 'ALERT_CORE_WEEKLY_BACKUP_FAILED',
+      source: 'scheduler.weekly',
+      message: backupRes.message || '每週異地備份失敗',
+      detail: {
+        targetCount: targets.length,
+        sizeBytes: backupRes.sizeBytes,
+      },
+    });
+  }
 
   if (backupRes.ok && !backupRes.skippedClean) {
     targets.forEach((t) => {

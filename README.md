@@ -11,7 +11,7 @@
 ## English
 
 ### Project Status
-- **Production-Hardened ESM Core (`v1.0.0` + Unreleased hardening)**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (20 pure primitive modules + barrel `index.ts`), Tier 2 `src/core/` (14 governance modules + barrel `index.ts`, 28 declarative actions, `Zero-GAS-IO-in-Core`), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` downstream starter & templates, zero-dependency live E2E smoke test (`npm run test:e2e`), and **56 Vitest tests (17 suites)** verified via the 6-stage `npm run check` gate.
+- **Production-Hardened ESM Core (`v1.0.0` + Unreleased hardening)**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (21 pure primitive modules + barrel `index.ts`), Tier 2 `src/core/` (14 governance modules + barrel `index.ts`, 28 declarative actions, `Zero-GAS-IO-in-Core`), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), `src/testing/` (`gas-core/testing` exportable GAS mock with fault injection), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` downstream starter & templates, zero-dependency live E2E smoke test (`npm run test:e2e`), and **65 Vitest tests (19 suites)** verified via the 6-stage `npm run check` gate.
 
 ### Core Architecture & Highlights
 
@@ -76,7 +76,7 @@ npm run test:e2e -- --url=<GAS_WEB_APP_URL>     # zero-dependency live GAS Web A
 ## 繁體中文
 
 ### 專案現況
-- **已完成核心強化（`v1.0.0` ＋ Unreleased 強化）**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（20 支純原語模組 ＋ 桶檔 `index.ts`）、Tier 2 `src/core/`（14 支治理模組 ＋ 桶檔 `index.ts`，28 個宣告式內建 Action、`Zero-GAS-IO-in-Core`）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 下游範例與規格範本、零依賴實機 E2E 煙霧測試（`npm run test:e2e`），以及 **17 支測試檔、56 個 Vitest 測試案例**全數通過 6 階段 `npm run check` 驗證。
+- **已完成核心強化（`v1.0.0` ＋ Unreleased 強化）**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（21 支純原語模組 ＋ 桶檔 `index.ts`）、Tier 2 `src/core/`（14 支治理模組 ＋ 桶檔 `index.ts`，28 個宣告式內建 Action、`Zero-GAS-IO-in-Core`）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、`src/testing/`（可匯出測試夾具 `gas-core/testing` 含故障注入）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 下游範例與規格範本、零依賴實機 E2E 煙霧測試（`npm run test:e2e`），以及 **19 支測試檔、65 個 Vitest 測試案例**全數通過 6 階段 `npm run check` 驗證。
 
 ### 核心架構與特色
 

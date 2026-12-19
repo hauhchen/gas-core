@@ -118,12 +118,25 @@ export interface CoreMiddlewareContext {
 
 export type CoreMiddleware = (mCtx: CoreMiddlewareContext, next: () => unknown) => unknown;
 
+export type CoreAlertSeverity = 'WARN' | 'ERROR' | 'CRITICAL';
+
+export interface CoreAlertEvent {
+  severity: CoreAlertSeverity;
+  code: string;
+  source: 'scheduler.daily' | 'scheduler.weekly' | 'ssot.mutate';
+  sitePath?: string;
+  message: string;
+  detail?: Record<string, unknown>;
+  ts: string;
+}
+
 export interface CoreLifecycleHooks {
   onBeforeValidate?: (ctx: CoreRequestContext, targetPath: string, payload: unknown) => void;
   onAfterWrite?: (ctx: CoreRequestContext, targetPath: string, writtenData: unknown) => void;
   onResolveUserRole?: (email: string, sitePath: string) => CoreUserRole | null;
   onDailyMaintenance?: (sitePath: string) => void;
   onWeeklyBackup?: () => void;
+  onAlert?: (event: CoreAlertEvent) => void;
 }
 
 export interface CoreBundleReadItem {

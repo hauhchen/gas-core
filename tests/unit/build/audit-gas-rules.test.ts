@@ -16,9 +16,13 @@ describe('scripts/audit-gas-rules.js 靜態守衛規則驗證', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gas-core-guard-test-'));
     try {
       const baseDir = path.join(tmpDir, 'base');
+      const coreDir = path.join(tmpDir, 'core');
       const buildDir = path.join(tmpDir, 'build');
+      const testingDir = path.join(tmpDir, 'testing');
       fs.mkdirSync(baseDir, { recursive: true });
+      fs.mkdirSync(coreDir, { recursive: true });
       fs.mkdirSync(buildDir, { recursive: true });
+      fs.mkdirSync(testingDir, { recursive: true });
 
       const header = [
         '/**',
@@ -29,14 +33,19 @@ describe('scripts/audit-gas-rules.js 靜態守衛規則驗證', () => {
         ' */',
       ].join('\n');
 
-      // 1. 故意塞入多項違規於 base/
+      // 1. 故意塞入多項違規於 base/ 與 core/
       fs.writeFileSync(
         path.join(baseDir, 'BadName.ts'),
         `${header}\nexport const BAD_CONST = 1;\nexport async function wrongPrefix() {\n  setTimeout(() => {}, 10);\n  return fetch('https://example.com');\n}\n`,
         'utf8'
       );
+      fs.writeFileSync(
+        path.join(coreDir, 'bad-import-testing.ts'),
+        `${header.replace('@layer base', '@layer core')}\nimport { installGasMockEnv } from '../testing';\nexport function coreLeak() { return installGasMockEnv; }\n`,
+        'utf8'
+      );
 
-      // 2. base/ 合法呼叫 UrlFetchApp.fetch() 與 build/ 層 async 皆不應誤報
+      // 2. base/ 合法呼叫 UrlFetchApp.fetch() 與 build/ / testing/ 層 Node API 皆不應誤報
       fs.writeFileSync(
         path.join(baseDir, 'ok-fetch.ts'),
         `${header}\nexport function basePing() { return UrlFetchApp.fetch('https://example.com'); }\n`,
@@ -47,6 +56,11 @@ describe('scripts/audit-gas-rules.js 靜態守衛規則驗證', () => {
         `${header.replace('@layer base', '@layer build')}\nimport fs from 'node:fs';\nexport async function runBuild() { return fs.existsSync('.'); }\n`,
         'utf8'
       );
+      fs.writeFileSync(
+        path.join(testingDir, 'ok-testing.ts'),
+        `${header.replace('@layer base', '@layer testing')}\nimport crypto from 'node:crypto';\nexport function makeId() { return crypto.randomUUID(); }\n`,
+        'utf8'
+      );
 
       const res = runAuditOnDir(tmpDir);
       expect(res.status).toBe(1);
@@ -54,8 +68,10 @@ describe('scripts/audit-gas-rules.js 靜態守衛規則驗證', () => {
       expect(res.stderr).toContain('[AI-First前綴違規]');
       expect(res.stderr).toContain('[禁用Web-only API]');
       expect(res.stderr).toContain('[GAS同步模型違規]');
+      expect(res.stderr).toContain('[單向依賴違規]');
       expect(res.stderr).not.toContain('ok-fetch.ts');
       expect(res.stderr).not.toContain('ok-build.ts');
+      expect(res.stderr).not.toContain('ok-testing.ts');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

@@ -24,6 +24,7 @@
   - `"./core"` → `dist/lib/core/index.mjs`
   - `"./types"` → `dist/lib/types/index.mjs`
   - `"./build"` → `dist/lib/build/index.mjs`
+  - `"./testing"` → `dist/lib/testing/index.mjs`（測試期專用記憶體版 GAS Mock 與故障注入夾具，嚴禁被執行期層引用）
 - **Git 依賴自動建置**：
   - 設定 `"prepare": "npm run build:lib"`。
   - 下游業務專案於 `package.json` 加入 `"gas-core": "git+https://<host>/gas-core.git#v1.0.0"` 執行 `npm install` 時，自動建置 `dist/lib/` 供 ESM 匯入。

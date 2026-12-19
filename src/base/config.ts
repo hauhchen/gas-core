@@ -124,11 +124,19 @@ export const BASE_ZONE_POLICIES: Readonly<Record<BaseStorageZone, BaseZonePolicy
   _vault: Object.freeze({ usePublicCache: false, encrypted: true }),
 });
 
-let execRootCache: BaseResolvedRoot | null = null;
+const ROOT_CACHE_GLOBAL_KEY = '__GAS_CORE_EXEC_ROOT_CACHE__';
+
+function getExecRootCache(): BaseResolvedRoot | null {
+  return ((globalThis as Record<string, unknown>)[ROOT_CACHE_GLOBAL_KEY] as BaseResolvedRoot | null) ?? null;
+}
+
+function setExecRootCache(val: BaseResolvedRoot | null): void {
+  (globalThis as Record<string, unknown>)[ROOT_CACHE_GLOBAL_KEY] = val;
+}
 
 /** 清除單次執行生命週期內的根目錄記憶體快取（供根目錄異動或測試環境隔離使用） */
 export function baseResetRuntimeCache(): void {
-  execRootCache = null;
+  setExecRootCache(null);
 }
 
 /** 判斷字串是否為合法的儲存分區 */
@@ -138,8 +146,9 @@ export function baseIsValidStorageZone(zone: string): zone is BaseStorageZone {
 
 /** 解析並鎖定當前啟用的 Google Drive 根目錄（ID 優先並自動回寫防手動改名） */
 export function baseResolveActiveRoot(): BaseResolvedRoot {
-  if (execRootCache) {
-    return execRootCache;
+  const cached = getExecRootCache();
+  if (cached) {
+    return cached;
   }
 
   const props = PropertiesService.getScriptProperties();
@@ -180,12 +189,13 @@ export function baseResolveActiveRoot(): BaseResolvedRoot {
 
   const folderName = folder.getName();
   const rootNs = folderId.slice(0, 12);
-  execRootCache = {
+  const resolved: BaseResolvedRoot = {
     folderId,
     folderName,
     rootNs,
   };
-  return execRootCache;
+  setExecRootCache(resolved);
+  return resolved;
 }
 
 /** 產生隔離於當前根目錄命名空間的系統屬性鍵名 */

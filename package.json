@@ -28,6 +28,10 @@
     "./build": {
       "types": "./dist/lib/build/index.d.ts",
       "import": "./dist/lib/build/index.mjs"
+    },
+    "./testing": {
+      "types": "./dist/lib/testing/index.d.ts",
+      "import": "./dist/lib/testing/index.mjs"
     }
   },
   "bin": {

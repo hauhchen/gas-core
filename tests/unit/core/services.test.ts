@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BASE_DEFAULTS, BASE_SYS_KEYS } from '../../../src/base';
+import {
+  BASE_DEFAULTS,
+  BASE_ERRORS,
+  BASE_SYS_KEYS,
+  baseCheckAndIncrementWriteCircuit,
+  baseCreateOrUpdateTenant,
+  baseGetAuditPendingFolder,
+} from '../../../src/base';
 import { CORE_ERRORS, createGasApp } from '../../../src/core';
+import type { CoreAlertEvent } from '../../../src/types';
 import { installGasMockEnv } from '../../helpers/gas-mock';
 
 const TEST_CLIENT_ID = 'svc-test-client.apps.googleusercontent.com';
@@ -440,5 +448,95 @@ describe('core services (views, bundle, history, sheet-sync, export, scheduler)'
 
     const weekly = app.runWeeklyBackupJob(false);
     expect(weekly.ok).toBe(true);
+  });
+
+  it('可插拔異常告警 Hook (onAlert)：WAL 死信、每日巡檢異常、每週備份失敗與寫入熔斷皆觸發，且 Hook 拋錯絕不中斷主流程', () => {
+    const env = installGasMockEnv();
+    env.setMailQuota(1);
+    env.props[BASE_SYS_KEYS.GOOGLE_CLIENT_ID] = TEST_CLIENT_ID;
+    const futureExp = Math.floor(Date.now() / 1000) + 3600;
+    env.setFetchHandler((url) => {
+      if (url.includes('tok-owner')) {
+        return {
+          code: 200,
+          text: JSON.stringify({
+            iss: 'https://accounts.google.com',
+            aud: TEST_CLIENT_ID,
+            sub: 'sub-owner',
+            email: 'owner@example.com',
+            email_verified: 'true',
+            exp: String(futureExp),
+          }),
+        };
+      }
+      return { code: 400, text: '{}' };
+    });
+
+    const alerts: CoreAlertEvent[] = [];
+    let throwInAlert = false;
+    const app = createGasApp({
+      hooks: {
+        onAlert: (ev) => {
+          alerts.push(ev);
+          if (throwInAlert) {
+            throw new Error('webhook timeout');
+          }
+        },
+      },
+    });
+
+    app.initOrVerifySystem();
+    baseCreateOrUpdateTenant('site', 'default', 'owner@example.com', 'ACTIVE');
+    const recoveryLog = env.logs.find((l) => l.includes('離線緊急救援碼 (僅顯示這一次): '));
+    const recoveryCode = recoveryLog ? recoveryLog.split(': ').pop()?.trim() || '' : '';
+    const unlock = app.dispatch({
+      action: 'auth.unlockRecovery',
+      auth: { idToken: 'tok-owner', deviceId: 'dev-o' },
+      payload: { recoveryCode, stableFingerprintHash: 'fp-o' },
+    }).data as { deviceId: string; deviceToken: string };
+    const ownerAuth = {
+      idToken: 'tok-owner',
+      deviceId: unlock.deviceId,
+      deviceToken: unlock.deviceToken,
+      stableFingerprintHash: 'fp-o',
+    };
+
+    // 1. 寫入全毀損 WAL 檔並執行每日巡檢（同時測試 onAlert 拋錯隔離）
+    alerts.length = 0;
+    const pendingFolder = baseGetAuditPendingFolder('site', 'default');
+    pendingFolder.createFile('audit-pending-20261218-01-001.jsonl', '{corrupt-line\n', 'text/plain');
+
+    throwInAlert = true;
+    const report = app.runDailyMaintenanceJob();
+    throwInAlert = false;
+
+    expect(report.issues.length).toBeGreaterThan(0);
+    expect(alerts.some((a) => a.code === 'ALERT_CORE_WAL_FLUSH_DEGRADED' && a.severity === 'ERROR')).toBe(true);
+    expect(alerts.some((a) => a.code === 'ALERT_CORE_DAILY_HEALTH_DEGRADED')).toBe(true);
+
+    // 2. 每週備份寄信失敗應觸發 ALERT_CORE_WEEKLY_BACKUP_FAILED
+    alerts.length = 0;
+    env.props[BASE_SYS_KEYS.BACKUP_EMAIL] = 'backup@example.com';
+    env.setMailQuota(50);
+    env.setMailSendError(new Error('SMTP rejected'));
+    const backupRes = app.runWeeklyBackupJob(false);
+    env.setMailSendError(null);
+    expect(backupRes.ok).toBe(false);
+    expect(alerts.some((a) => a.code === 'ALERT_CORE_WEEKLY_BACKUP_FAILED' && a.severity === 'ERROR')).toBe(true);
+
+    // 3. 寫入熔斷開啟應觸發 CRITICAL 告警並回傳 ERR_BASE_CIRCUIT_OPEN
+    alerts.length = 0;
+    for (let i = 0; i < BASE_DEFAULTS.HOURLY_WRITE_CIRCUIT_LIMIT; i++) {
+      baseCheckAndIncrementWriteCircuit();
+    }
+
+    const blockedWrite = app.dispatch({
+      action: 'ssot.mutate',
+      auth: ownerAuth,
+      payload: { zone: 'data', fileName: 'circuit.json', data: { x: 1 } },
+    });
+    expect(blockedWrite.ok).toBe(false);
+    expect(blockedWrite.code).toBe(BASE_ERRORS.ERR_BASE_CIRCUIT_OPEN);
+    expect(alerts.some((a) => a.code === BASE_ERRORS.ERR_BASE_CIRCUIT_OPEN && a.severity === 'CRITICAL')).toBe(true);
   });
 });

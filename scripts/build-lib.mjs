@@ -60,6 +60,18 @@ await esbuild({
   minify: false,
 });
 
+// 2.5. 建置 Node 測試期夾具（gas-core/testing，不進入 GAS bundle）
+await esbuild({
+  entryPoints: [path.resolve(rootDir, 'src/testing/index.ts')],
+  outfile: path.resolve(rootDir, 'dist/lib/testing/index.mjs'),
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node18',
+  charset: 'utf8',
+  minify: false,
+});
+
 // 3. 呼叫 TypeScript 編譯器輸出完整 .d.ts 型別宣告
 const tscBin = path.resolve(rootDir, 'node_modules/typescript/bin/tsc');
 const tscRes = spawnSync(process.execPath, [tscBin, '-p', 'tsconfig.build.json'], {

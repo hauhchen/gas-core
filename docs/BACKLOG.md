@@ -18,7 +18,15 @@ _目前無待辦項目。_
 
 ## P2 — 結構解耦與品質精進
 
-_目前無待辦項目。_
+- [ ] **下游專案初始化與 AI 文件同步／防漂移 CLI（`gas-core-init`）**
+  - **設計策略（分區託管 Copy ＋ 執行前指紋比對）**：
+    - 上游託管區（Managed，由 `--sync` 統一覆寫）：僅同步下游適用 6 支 Skills（`gas-ssot-builder`、`gas-code-review`、`gas-ops-debugger`、`gas-upstream-sync`、`pre-dev-check`、`handoff`）與部署攔截 Hook（`.agents/hooks.json`、`guard-deploy.js`），排除本倉專用 `gas-core-dev` / `gas-v8-guard`，並於下游 `.agents/` 寫入同步指紋檔（`.gas-core-sync.json`，記錄 `gasCoreVersion` 與各託管檔 SHA-256）。
+    - 專案私有區（Scaffold Once，僅 `--init` 建立一次、永不覆寫）：下游 `AGENTS.md`、業務規格（`01-data-schema.md` ～ `04-acceptance-criteria.md` 與 `context/{ACTIVE-PLAN,FEATURE-MAP,LESSONS-LEARNED}.md`）、`.gitattributes`、`.clasp.json.template` 與起始 `src/` / `tests/` 骨架。
+  - **實作項目**：
+    1. 於 `package.json` 的 `files` 納入 `.agents` 與 `examples/minimal-app/docs`，並於 `bin` 新增 `gas-core-init` 指向待建置之 `init-downstream.js` 腳本。
+    2. 實作零依賴初始化 CLI（於 `scripts/` 規劃 `init-downstream.js`），支援 `--init`（新專案初始化）、`--sync`（升級 `gas-core` 後僅更新託管區）與 `--check`（毫秒級免聯網版本與 SHA-256 防漂移檢查，供下游串入 `npm run check` 第 1 關）。
+    3. 補齊 Vitest 單元測試（驗證 `--init` 不覆寫私有檔、`--check` 偵測版本或雜湊漂移、`--sync` 修復漂移），並同步更新 `docs/guides/06-downstream-integration.md`。
+    4. **同步注意事項（實測經驗）**：`pre-dev-check` 與 `handoff` 需提供下游版（對齊 `docs/01~04`、`docs/context/`、`gas-core/testing`、`npm run check`）或採倉別無關寫法；`examples/minimal-app/docs/` 範本內殘留之舊路徑描述應同步清理為 `docs/`；若下游 `package.json` 含 `"type": "module"`，需確認 `guard-deploy.js` 維持零 CJS `require` 依賴（或採 `.cjs` 副檔名）。
 
 ---
 

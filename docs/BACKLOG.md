@@ -15,15 +15,10 @@
 
 - [x] **於 `tests/helpers/gas-mock.ts` 補上 GAS 真實硬限制斷言**
   - 已強制檢核 `CacheService.put`（21,600s / 250 字元鍵 / 100KB 值）與 `PropertiesService.setProperty`（9KB 單值 / 500KB 總量）。
-- [ ] **擴充靜態守衛規則並整合文件自檢**
-  - **位置**：`scripts/audit-gas-rules.js`、`package.json`
-  - **建議修法**：
-    - 於 GAS 執行期層級封鎖 GAS V8 不支援的 Web-only API（`fetch`、`setTimeout`、`setInterval`、`new URL`、`TextEncoder`、`crypto.randomUUID`）與 `async` 函式宣告（僅 `src/build/` 允許 `async`）。
-    - 補齊檔名 `kebab-case` 與一般匯出函式 `base*`/`core*` 前綴靜態檢查。
-    - 評估將 `npm run lint:docs`（`scripts/audit-docs-sync.js`）併入 `npm run check` 與 CI。
-- [ ] **補齊 CI 自動觸發**
-  - **位置**：`.github/workflows/ci.yml`
-  - **建議修法**：除 `workflow_dispatch` 外，補上 `push` 與 `pull_request` 自動觸發。（註：`backup.ts` 45MB 壓縮前容量防呆與 `ops-tools.ts` `GBASE:SYS:TENANTS` 9KB 保護水位已完成。）
+- [x] **擴充靜態守衛規則並整合文件自檢**
+  - 已於 `scripts/audit-gas-rules.js` 補上 GAS 執行期封鎖 Web-only API 與 `async`、`kebab-case` 檔名及 `base*`/`core*`/`BASE_*`/`CORE_*` 匯出前綴檢查（附 Vitest 違規攔截測試），並將 `npm run lint:docs` 納入 `npm run check` 與 CI。
+- [x] **補齊 CI 自動觸發**
+  - 已於 `.github/workflows/ci.yml` 補齊 `push` / `pull_request`（`main`）自動觸發並加入 `npm run lint:docs` 步驟。（`backup.ts` 45MB 壓縮前容量防呆與 `ops-tools.ts` `GBASE:SYS:TENANTS` 9KB 保護水位亦已完成。）
 
 ---
 

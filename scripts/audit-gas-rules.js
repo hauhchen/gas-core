@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 /**
  * gas-v8-guard 確定性靜態架構守衛（gas-core ESM 版）
- * 檢查：單向分層依賴、GAS 執行期禁 Node 內建模組、Zero-GAS-IO-in-Core、純函式紅線、
- * 禁用 enum/namespace 與尾隨底線、AI-First 命名、4 欄契約標頭與單檔行數警戒。
+ * 檢查：單向分層依賴、GAS 執行期禁 Node 模組／全域物件／Web-only API／async、
+ * Zero-GAS-IO-in-Core、純函式紅線、禁用 enum/namespace 與尾隨底線、
+ * kebab-case 檔名、base* / core* 匯出前綴、模糊動詞、4 欄契約標頭與單檔行數警戒。
  */
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SRC_DIR = path.resolve(process.cwd(), 'src');
+const SRC_DIR = path.resolve(process.cwd(), process.argv[2] || 'src');
 const ALLOWED_NON_TS = new Set(['appsscript.json']);
+const KEBAB_TS_FILENAME = /^[a-z0-9]+(?:-[a-z0-9]+)*\.ts$/;
+const CORE_FACTORY_EXPORT_ALLOWLIST = new Set(['createGasApp', 'exposeGasEntrypoints']);
 const NODE_BUILTINS = new Set([
   'fs',
   'path',
@@ -27,9 +30,14 @@ const NODE_BUILTINS = new Set([
   'tls',
   'zlib',
 ]);
-const GAS_IO_SERVICES = /\b(DriveApp|CacheService|PropertiesService|LockService|SpreadsheetApp|MailApp|UrlFetchApp|ScriptApp|Session|Utilities)\b/;
-const PURE_FORBIDDEN_SERVICES = /\b(DriveApp|CacheService|PropertiesService|LockService|SpreadsheetApp|MailApp|UrlFetchApp|ScriptApp|Session|Utilities|ContentService|Logger)\b/;
+const GAS_IO_SERVICES =
+  /\b(DriveApp|CacheService|PropertiesService|LockService|SpreadsheetApp|MailApp|UrlFetchApp|ScriptApp|Session|Utilities)\b/;
+const PURE_FORBIDDEN_SERVICES =
+  /\b(DriveApp|CacheService|PropertiesService|LockService|SpreadsheetApp|MailApp|UrlFetchApp|ScriptApp|Session|Utilities|ContentService|Logger)\b/;
 const NODE_GLOBALS = /\b(process\.|Buffer\.|__dirname\b|__filename\b)/;
+const WEB_ONLY_APIS =
+  /(?<![.\w$])(?:fetch\s*\(|setTimeout\s*\(|setInterval\s*\(|new\s+URL\s*\(|new\s+URLSearchParams\s*\(|new\s+TextEncoder\b|new\s+TextDecoder\b|crypto\.randomUUID\b|crypto\.getRandomValues\b)/;
+const ASYNC_SYNTAX = /^(?:export\s+)?async\s+function\b|=\s*async\s*(?:\(|[A-Za-z0-9_$]+\s*=>)/;
 const FUZZY_EXPORT_FN = /^export\s+function\s+(?:base|core)(Handle|Process|Do|Manage|Execute)[A-Z]/;
 
 const errors = [];
@@ -44,15 +52,16 @@ function walk(dir) {
   }
 }
 
-function getLayer(relPath) {
-  if (relPath.startsWith('src/types/')) return 'types';
-  if (relPath.startsWith('src/base/')) return 'base';
-  if (relPath.startsWith('src/core/')) return 'core';
-  if (relPath.startsWith('src/build/')) return 'build';
+function getLayer(relFromSrc) {
+  if (relFromSrc.startsWith('types/')) return 'types';
+  if (relFromSrc.startsWith('base/')) return 'base';
+  if (relFromSrc.startsWith('core/')) return 'core';
+  if (relFromSrc.startsWith('build/')) return 'build';
   return 'entry';
 }
 
 function inspectFile(fullPath) {
+  const relFromSrc = path.relative(SRC_DIR, fullPath).replace(/\\/g, '/');
   const relPath = path.relative(process.cwd(), fullPath).replace(/\\/g, '/');
   const baseName = path.basename(fullPath);
   if (baseName === '.gitkeep' || baseName.endsWith('.example')) return;
@@ -63,9 +72,13 @@ function inspectFile(fullPath) {
   }
   if (!baseName.endsWith('.ts')) return;
 
+  if (!baseName.endsWith('.d.ts') && !KEBAB_TS_FILENAME.test(baseName)) {
+    errors.push(`[檔名命名違規] ${relPath}: TypeScript 檔名必須使用純小寫 kebab-case`);
+  }
+
   const content = fs.readFileSync(fullPath, 'utf8');
   const lines = content.split(/\r?\n/);
-  const layer = getLayer(relPath);
+  const layer = getLayer(relFromSrc);
 
   if (lines.length > 420) {
     warnings.push(`[單檔過長] ${relPath}: 共 ${lines.length} 行（建議拆分至 350 行以內）`);
@@ -79,7 +92,7 @@ function inspectFile(fullPath) {
     }
   }
 
-  const isPureUtil = relPath === 'src/base/json-utils.ts' || relPath === 'src/core/utils.ts';
+  const isPureUtil = relFromSrc === 'base/json-utils.ts' || relFromSrc === 'core/utils.ts';
 
   lines.forEach((line, idx) => {
     const lineNo = idx + 1;
@@ -109,15 +122,40 @@ function inspectFile(fullPath) {
       errors.push(`[禁用TS語法] ${relPath}:${lineNo} -> 禁止使用 enum 或 namespace`);
     }
 
-    // 3. 禁用舊版尾隨底線函式名
-    const fnMatch = trimmed.match(/^(?:export\s+)?function\s+([A-Za-z0-9_$]+)\s*[<(]/);
-    if (fnMatch && fnMatch[1].endsWith('_')) {
-      errors.push(`[舊命名殘留] ${relPath}:${lineNo} -> ESM 模式下函式 "${fnMatch[1]}" 不可保留尾隨底線 "_"`);
+    // 3. 禁用尾隨底線函式名與檢核匯出層級前綴
+    const fnMatch = trimmed.match(/^(export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*[<(]/);
+    if (fnMatch) {
+      const isExported = Boolean(fnMatch[1]);
+      const fnName = fnMatch[2];
+      if (fnName.endsWith('_')) {
+        errors.push(`[舊命名殘留] ${relPath}:${lineNo} -> ESM 模式下函式 "${fnName}" 不可保留尾隨底線 "_"`);
+      }
+      if (isExported && baseName !== 'index.ts') {
+        if (layer === 'base' && !fnName.startsWith('base')) {
+          errors.push(`[AI-First前綴違規] ${relPath}:${lineNo} -> base/ 匯出函式 "${fnName}" 必須以 base 開頭`);
+        }
+        if (layer === 'core' && !fnName.startsWith('core') && !CORE_FACTORY_EXPORT_ALLOWLIST.has(fnName)) {
+          errors.push(`[AI-First前綴違規] ${relPath}:${lineNo} -> core/ 匯出函式 "${fnName}" 必須以 core 開頭`);
+        }
+      }
+    }
+
+    const constMatch = trimmed.match(/^export\s+const\s+([A-Za-z0-9_$]+)\b/);
+    if (constMatch && baseName !== 'index.ts') {
+      const constName = constMatch[1];
+      if (layer === 'base' && !constName.startsWith('BASE_')) {
+        errors.push(`[AI-First前綴違規] ${relPath}:${lineNo} -> base/ 匯出常數 "${constName}" 必須以 BASE_ 開頭`);
+      }
+      if (layer === 'core' && !constName.startsWith('CORE_')) {
+        errors.push(`[AI-First前綴違規] ${relPath}:${lineNo} -> core/ 匯出常數 "${constName}" 必須以 CORE_ 開頭`);
+      }
     }
 
     // 4. 禁用模糊動詞
     if (FUZZY_EXPORT_FN.test(trimmed)) {
-      errors.push(`[AI-First命名違規] ${relPath}:${lineNo} -> 匯出函式禁止使用模糊動詞 (Handle/Process/Do/Manage/Execute)`);
+      errors.push(
+        `[AI-First命名違規] ${relPath}:${lineNo} -> 匯出函式禁止使用模糊動詞 (Handle/Process/Do/Manage/Execute)`
+      );
     }
 
     // 5. 純函式紅線
@@ -125,12 +163,20 @@ function inspectFile(fullPath) {
       errors.push(`[純函式違規] ${relPath}:${lineNo} -> 純函式工具檔禁止呼叫 GAS 外部服務`);
     }
 
-    // 6. Zero-GAS-IO-in-Core 紅線與 GAS 執行期禁 Node 全域物件
+    // 6. Zero-GAS-IO-in-Core 與 GAS 執行期禁 Node 全域物件 / Web-only API / async
     if (layer === 'core' && GAS_IO_SERVICES.test(trimmed)) {
       errors.push(`[Zero-GAS-IO-in-Core] ${relPath}:${lineNo} -> core/ 層禁止直接呼叫底層 GAS 服務，請改用 base 原語`);
     }
     if (layer !== 'build' && NODE_GLOBALS.test(trimmed)) {
       errors.push(`[禁用Node全域物件] ${relPath}:${lineNo} -> GAS 執行期禁止使用 process / Buffer / __dirname / __filename`);
+    }
+    if (layer !== 'build' && WEB_ONLY_APIS.test(trimmed)) {
+      errors.push(
+        `[禁用Web-only API] ${relPath}:${lineNo} -> GAS V8 執行期不支援 fetch / setTimeout / setInterval / URL / TextEncoder / crypto.randomUUID`
+      );
+    }
+    if (layer !== 'build' && ASYNC_SYNTAX.test(trimmed)) {
+      errors.push(`[GAS同步模型違規] ${relPath}:${lineNo} -> GAS 執行期層禁止使用 async 函式（僅 src/build/ 允許）`);
     }
   });
 }
@@ -141,4 +187,6 @@ if (errors.length > 0) {
   errors.forEach((e) => console.error('❌ ' + e));
   process.exit(1);
 }
-console.log('✅ [gas-v8-guard] 所有 src/ 檔案皆通過 ESM 單向依賴、Zero-GAS-IO-in-Core、AI-First 命名與契約標頭檢查！');
+console.log(
+  '✅ [gas-v8-guard] 所有 src/ 檔案皆通過 ESM 單向依賴、GAS 執行期純淨度、Zero-GAS-IO-in-Core、AI-First 命名與契約標頭檢查！'
+);

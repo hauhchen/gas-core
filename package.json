@@ -54,7 +54,7 @@
     "build:gas": "node dist/lib/build/cli.mjs --entry=src/standalone.ts --outDir=dist/gas",
     "build": "npm run build:lib && npm run build:gas",
     "prepare": "npm run build:lib",
-    "check": "npm run lint:gas && npm run typecheck && npm run test:unit && npm run build:lib && npm run build:gas",
+    "check": "npm run lint:gas && npm run lint:docs && npm run typecheck && npm run test:unit && npm run build:lib && npm run build:gas",
     "push": "npm run check && clasp push -f",
     "deploy": "npm run push && clasp deploy --description \"deploy gas-core\"",
     "pull": "clasp pull",

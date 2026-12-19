@@ -60,7 +60,7 @@ src/standalone.ts (或下游 src/index.ts)
 ## 4. 雙層品質把關、Skills 路由與部署禁令
 
 - **第一層：確定性程式閘門（`npm run check`）**
-  每次修改程式碼後必跑 `npm run check`，依序驗證：`lint:gas`（單向依賴、禁 Node 模組、Zero-GAS-IO-in-Core、純函式、AI-First 命名、行數）→ `typecheck` → `test`（`vitest`）→ `build:lib`（ESM + `.d.ts`）→ `build:gas`（bundle 與 5 大 GAS 入口宣告檢查）。
+  每次修改程式碼後必跑 `npm run check`，依序驗證：`lint:gas`（單向依賴、禁 Node 模組與 Web-only API、執行期禁 `async`、`Zero-GAS-IO-in-Core`、純函式、AI-First 命名與前綴、行數）→ `lint:docs`（文件斷鏈、符號／錯誤碼／Action 同步與 Skill frontmatter）→ `typecheck` → `test`（`vitest`）→ `build:lib`（ESM + `.d.ts`）→ `build:gas`（bundle 與 5 大 GAS 入口宣告檢查）。
 - **第二層：AI 語意 Code Review（`/gas-code-review`）**
   專注審查靜態檢查無法涵蓋的 5 大風險：AuthZ/2FA 安全漏洞、鎖與併發一致性、GAS N+1 RPC 與配額雷區、外部協定相容性、測試覆蓋缺口；輸出統一嚴重度分級（`P0` / `P1` / `P2` / `Nit`）。
 - **專用 Skills 索引**：本倉核心開發（`gas-core-dev`）、開發前核對（`pre-dev-check`）、靜態守衛與驗證（`gas-v8-guard`）、語意審查（`gas-code-review`）、下游 SSOT 建構（`gas-ssot-builder`）、錯誤與維運除錯（`gas-ops-debugger`）、版本發佈與升級（`gas-upstream-sync`）、交接總結（`handoff`）。

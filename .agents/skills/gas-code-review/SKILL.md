@@ -10,7 +10,7 @@ description: 當使用者要求執行 Code Review、審查 PR/Diff、檢查安�
 ---
 
 ## 0. 審查核心原則（高訊噪比、零廢話）
-1. **先跑確定性閘門，不搶機器工作、也絕不留盲區**：先確認 `npm run check`（`lint:gas` → `typecheck` → `test` → `build:lib` → `build:gas`）狀態；凡屬 `audit-gas-rules.js` 已自動檢核的項目（跨層依賴、禁 Node 模組、`Zero-GAS-IO-in-Core`、`enum`/`namespace`、標頭存在性）**不得重複贅述**；但下列**尚未自動化**的紅線仍須由本審查主動檢核：**檔案頂層副作用、同層內部循環依賴、檔名 `kebab-case`、一般匯出函式層級前綴與常數單位後綴（`_MS`/`_SEC`/`_BYTES`/`_LIMIT`）**。
+1. **先跑確定性閘門，不搶機器工作、也絕不留盲區**：先確認 `npm run check`（`lint:gas` → `lint:docs` → `typecheck` → `test` → `build:lib` → `build:gas`）狀態；凡屬 `audit-gas-rules.js` 已自動檢核的項目（跨層依賴、禁 Node 模組與 Web-only API、執行期禁 `async`、`Zero-GAS-IO-in-Core`、`enum`/`namespace`、`kebab-case` 檔名、匯出層級前綴、標頭存在性）**不得重複贅述**；但下列**尚未自動化**的紅線仍須由本審查主動檢核：**檔案頂層副作用、同層內部循環依賴與常數數值單位後綴（`_MS`/`_SEC`/`_BYTES`/`_LIMIT`）**。
 2. **以模組契約 `@invariants` 為錨點**：閱讀每個被修改檔案頂部的 `@layer`、`@responsibility`、`@sideEffects`、`@invariants`，優先驗證本次 diff 是否打破任何不變量。
 3. **只報真實風險，每條必附證據與修法**：每一則發現都必須包含「檔案與行號、嚴重度、違反的不變量或象限、具體修正方式」。
 

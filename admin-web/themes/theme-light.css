@@ -1,0 +1,39 @@
+/* admin-web/themes/theme-light.css — 淺色商務主題（僅覆寫 --aw-* 變數） */
+
+:root,
+[data-theme='light'] {
+  --aw-color-bg: #f3f5f8;
+  --aw-color-surface: #ffffff;
+  --aw-color-surface-alt: #f8fafc;
+  --aw-color-border: #dfe5ec;
+  --aw-color-text: #1e293b;
+  --aw-color-muted: #64748b;
+  --aw-color-primary: #0f2b46;
+  --aw-color-on-primary: #ffffff;
+  --aw-color-accent: #7a2433;
+  --aw-color-highlight: #d9a84e;
+  --aw-color-sidebar-bg: #0f2b46;
+  --aw-color-sidebar-text: #ffffff;
+  --aw-color-sidebar-muted: #cbd5e1;
+  --aw-color-sidebar-border: rgba(255, 255, 255, 0.12);
+  --aw-color-sidebar-hover: rgba(255, 255, 255, 0.1);
+  --aw-color-ok: #15803d;
+  --aw-color-ok-bg: #dcfce7;
+  --aw-color-warn: #b45309;
+  --aw-color-warn-bg: #fef3c7;
+  --aw-color-danger: #b91c1c;
+  --aw-color-danger-bg: #fef2f2;
+  --aw-color-backdrop: rgba(15, 23, 42, 0.5);
+  --aw-space-xs: 4px;
+  --aw-space-sm: 10px;
+  --aw-space-md: 16px;
+  --aw-space-lg: 24px;
+  --aw-radius-sm: 6px;
+  --aw-radius-md: 10px;
+  --aw-radius-pill: 999px;
+  --aw-sidebar-width: 248px;
+  --aw-font-sans: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', -apple-system, sans-serif;
+  --aw-font-mono: 'Cascadia Code', Consolas, 'Courier New', monospace;
+  --aw-shadow-sm: 0 1px 3px rgba(15, 43, 70, 0.06);
+  --aw-shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.25);
+}

@@ -1,0 +1,28 @@
+/* admin-web/themes/theme-dark.css — 深色護眼主題（僅覆寫 --aw-* 變數） */
+
+[data-theme='dark'] {
+  --aw-color-bg: #0b1120;
+  --aw-color-surface: #111827;
+  --aw-color-surface-alt: #1e293b;
+  --aw-color-border: #334155;
+  --aw-color-text: #f1f5f9;
+  --aw-color-muted: #94a3b8;
+  --aw-color-primary: #38bdf8;
+  --aw-color-on-primary: #0b1120;
+  --aw-color-accent: #e11d48;
+  --aw-color-highlight: #fbbf24;
+  --aw-color-sidebar-bg: #020617;
+  --aw-color-sidebar-text: #f8fafc;
+  --aw-color-sidebar-muted: #94a3b8;
+  --aw-color-sidebar-border: rgba(148, 163, 184, 0.2);
+  --aw-color-sidebar-hover: rgba(148, 163, 184, 0.14);
+  --aw-color-ok: #4ade80;
+  --aw-color-ok-bg: rgba(34, 197, 94, 0.18);
+  --aw-color-warn: #fbbf24;
+  --aw-color-warn-bg: rgba(245, 158, 11, 0.18);
+  --aw-color-danger: #f87171;
+  --aw-color-danger-bg: rgba(239, 68, 68, 0.18);
+  --aw-color-backdrop: rgba(2, 6, 23, 0.72);
+  --aw-shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.35);
+  --aw-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+}

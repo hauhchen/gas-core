@@ -18,7 +18,7 @@ export function exposeGasEntrypoints(app: GasAppInstance): void;
 ```
 
 - **`createGasApp(config)`**：
-  1. 建立內建 **31 個核心治理 Action** 的宣告式註冊表（`CoreActionRegistry`）。
+  1. 建立內建 **33 個核心治理 Action** 的宣告式註冊表（`CoreActionRegistry`）。
   2. 合併下游傳入之 `config.actions`；若嘗試覆寫核心 **11 個保留命名空間**（`system.*`、`auth.*`、`authz.*`、`view.*`、`ssot.*`、`lock.*`、`audit.*`、`history.*`、`sheet.*`、`export.*`、`analytics.*`）立即於啟動期拋出 `GasAppError`。
   3. 綁定 `config.hooks`（`onBeforeValidate`、`onAfterWrite`、`onResolveUserRole`、`onDailyMaintenance`、`onWeeklyBackup`、`onAlert`）與 `config.middlewares`。
   4. 回傳具備 `dispatch(req)`、`doGet(e)`、`doPost(e)` 等方法的 `GasAppInstance`。
@@ -55,7 +55,7 @@ export interface CoreActionDefinition<TPayload = Record<string, unknown>, TResul
   handler: (ctx: CoreRequestContext, payload: TPayload, auth: BaseAuthContext) => TResult;
 }
 ```
-- 31 個核心內建 Action 皆以 `CoreActionDefinition` 顯式宣告（`allowGet: true` 僅限 `system.health` 與 `view.public`；`bypassDevice2fa: true` 僅限 `auth.status`、`auth.sendOtp`、`auth.verifyOtp`、`auth.unlockRecovery`；白名單 CRUD 涵蓋 `authz.whitelist.list` / `authz.whitelist.upsert` / `authz.whitelist.remove`，裝置管理涵蓋 `auth.listDevices` / `auth.approveDevice` / `auth.revokeDevice`）。
+- 33 個核心內建 Action 皆以 `CoreActionDefinition` 顯式宣告（`allowGet: true` 僅限 `system.health` 與 `view.public`；`bypassDevice2fa: true` 僅限 `auth.status`、`auth.sendOtp`、`auth.verifyOtp`、`auth.unlockRecovery`；白名單 CRUD 涵蓋 `authz.whitelist.list` / `authz.whitelist.upsert` / `authz.whitelist.remove`，裝置管理涵蓋 `auth.listDevices` / `auth.approveDevice` / `auth.revokeDevice`，脫敏匯出涵蓋 `export.records` / `export.listBundles` / `export.contextBundle`）。
 
 ---
 
@@ -71,6 +71,7 @@ export interface CoreActionDefinition<TPayload = Record<string, unknown>, TResul
 | `coreSoftDeleteFile` | `src/core/json-engine.ts` | 整檔軟刪除搬移至 `_vault/_trash/`（保留 30 天）。 |
 | `corePreviewSheetSync` / `coreCommitSheetSync` | `src/core/sheet-sync.ts` | 試算表兩段式預覽與寫入（搭配 `_vault/_sheet-idempotency-ledger.json` 冪等帳本）。 |
 | `coreExportRecords` | `src/core/export.ts` | 透過 **`CORE_EXPORT_STRATEGIES`**（`csv` / `json`）執行脫敏與格式化匯出。 |
+| `coreListContextBundles` / `coreExportContextBundle` / `coreEstimateContextTokens` | `src/core/context-bundle.ts` / `src/core/context-bundle-renderers.ts` | AI-Ready Context Bundle（白名單投影、4 種不可放寬脫敏、`CORE_CONTEXT_BUNDLE_RENDERERS` `ai-md`/`ai-json` 策略渲染、無狀態確定性分塊、WAL `EXPORT_CONTEXT_BUNDLE` 稽核）。 |
 
 ---
 

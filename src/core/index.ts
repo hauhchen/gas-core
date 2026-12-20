@@ -12,6 +12,7 @@ export * from './auth-devices';
 export * from './authz';
 export * from './built-in-actions';
 export * from './config';
+export * from './context-bundle';
 export * from './export';
 export * from './json-engine';
 export * from './ops-service';

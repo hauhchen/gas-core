@@ -1,6 +1,6 @@
 /**
  * @layer core
- * @responsibility 宣告式 31 個核心內建治理 Action 定義清單（Command + Registry 模式）
+ * @responsibility 宣告式 33 個核心內建治理 Action 定義清單（Command + Registry 模式）
  * @sideEffects 委派各 core 治理服務與 base 鎖／健康原語（Zero-GAS-IO-in-Core）
  * @invariants 僅 system.health 與 view.public 開啟 allowGet；僅 4 個解鎖入口開啟 bypassDevice2fa；ssot.mutate 強制 skipLockCheck=false
  */
@@ -17,6 +17,8 @@ import type {
   CoreAccountStatus,
   CoreActionDefinition,
   CoreBundleReadItem,
+  CoreContextBundleFormat,
+  CoreContextBundleSpec,
   CoreExportFormat,
   CoreLifecycleHooks,
   CoreStorageZone,
@@ -39,6 +41,11 @@ import {
   coreUpsertWhitelistUser,
 } from './authz';
 import { CORE_DEFAULTS } from './config';
+import {
+  coreCreateContextBundleRegistry,
+  coreExportContextBundle,
+  coreListContextBundles,
+} from './context-bundle';
 import { coreExportRecords } from './export';
 import { coreMutateSsot, coreReadBundle, coreSoftDeleteFile } from './json-engine';
 import { coreGetSystemMetrics, corePurgeExpiredStorage, coreSetReadOnlyMode } from './ops-service';
@@ -50,8 +57,12 @@ import {
   coreRedeemGuestPass,
 } from './view-service';
 
-/** 建立 31 個核心內建宣告式 Action 註冊表 */
-export function coreCreateBuiltInActions(hooks?: CoreLifecycleHooks): Record<string, CoreActionDefinition> {
+/** 建立 33 個核心內建宣告式 Action 註冊表 */
+export function coreCreateBuiltInActions(
+  hooks?: CoreLifecycleHooks,
+  contextBundles?: ReadonlyArray<CoreContextBundleSpec>
+): Record<string, CoreActionDefinition> {
+  const bundleRegistry = coreCreateContextBundleRegistry(contextBundles);
   return {
     'system.health': {
       minRole: 'GUEST',
@@ -323,6 +334,25 @@ export function coreCreateBuiltInActions(hooks?: CoreLifecycleHooks): Record<str
           records: (payload.records as Array<Record<string, unknown>>) || [],
           format: payload.format as CoreExportFormat | undefined,
           maskFields: payload.maskFields as string[] | undefined,
+        }),
+    },
+    'export.listBundles': {
+      minRole: 'EDITOR',
+      isWriteAction: false,
+      handler: (ctx) => coreListContextBundles(ctx, bundleRegistry),
+    },
+    'export.contextBundle': {
+      minRole: 'EDITOR',
+      isWriteAction: false,
+      handler: (ctx, payload) =>
+        coreExportContextBundle(ctx, bundleRegistry, {
+          bundleId: String(payload.bundleId || ''),
+          format: payload.format as CoreContextBundleFormat | undefined,
+          filter: payload.filter as Record<string, unknown> | undefined,
+          extraDropFields: payload.extraDropFields as string[] | undefined,
+          extraMaskFields: payload.extraMaskFields as string[] | undefined,
+          chunkIndex: payload.chunkIndex as number | undefined,
+          maxCharsPerChunk: payload.maxCharsPerChunk as number | undefined,
         }),
     },
     'analytics.summary': {

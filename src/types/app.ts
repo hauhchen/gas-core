@@ -10,6 +10,7 @@ import type {
   CoreActionDefinition,
   CoreApiRequest,
   CoreApiResponse,
+  CoreContextBundleSpec,
   CoreInitSystemResult,
   CoreLifecycleHooks,
   CoreMiddleware,
@@ -20,6 +21,7 @@ export interface GasAppConfig {
   actions?: Record<string, CoreActionDefinition>;
   hooks?: CoreLifecycleHooks;
   middlewares?: CoreMiddleware[];
+  contextBundles?: ReadonlyArray<CoreContextBundleSpec>;
 }
 
 export interface GasAppInstance {

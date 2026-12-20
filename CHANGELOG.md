@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### Added
+- 新增 **AI-Ready Context Bundle（脫敏語境包）匯出引擎**（`src/core/context-bundle.ts`、`coreCreateContextBundleRegistry`、`coreListContextBundles`、`coreExportContextBundle`、`coreEstimateContextTokens` 與 `CORE_CONTEXT_BUNDLE_RENDERERS`）：
+  - 支援宣告式 `CoreContextBundleSpec`（白名單欄位投影、Enum 語意與商業規則摘要）、4 種不可弱化脫敏模式（`drop` / `mask` / 同批次穩定 `pseudonymize` / `truncate`）、巢狀點路徑讀取與單向收緊（`extraDropFields` / `extraMaskFields`）。
+  - 內建 `ai-md`（YAML Frontmatter ＋ Schema／Enum 字典 ＋ 緊湊 CSV）與 `ai-json`（柱狀 `columns/rows` 壓縮）策略渲染、無狀態確定性分塊（Chunking）、零依賴 Token 估算器與 `EXPORT_CONTEXT_BUNDLE` WAL 稽核。
+  - 新增 2 個內建 Action（`export.listBundles`、`export.contextBundle`，內建核心 Action 總數由 31 個擴充至 33 個，透過 `createGasApp({ contextBundles })` 掛載）。
+
 ---
 
 ## [1.2.0] - 2026-12-20

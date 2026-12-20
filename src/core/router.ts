@@ -18,6 +18,7 @@ import type {
   CoreActionDefinition,
   CoreApiRequest,
   CoreApiResponse,
+  CoreContextBundleSpec,
   CoreHttpMethod,
   CoreLifecycleHooks,
   CoreMiddleware,
@@ -35,9 +36,10 @@ import { coreNormalizeSitePath, coreParseErrorCodeAndMessage } from './utils';
 /** 合併內建與下游 Action 註冊表，啟動期即攔截佔用核心 11 個保留命名空間之違規註冊 */
 export function coreCreateActionRegistry(
   customActions?: Record<string, CoreActionDefinition>,
-  hooks?: CoreLifecycleHooks
+  hooks?: CoreLifecycleHooks,
+  contextBundles?: ReadonlyArray<CoreContextBundleSpec>
 ): Readonly<Record<string, CoreActionDefinition>> {
-  const registry: Record<string, CoreActionDefinition> = coreCreateBuiltInActions(hooks);
+  const registry: Record<string, CoreActionDefinition> = coreCreateBuiltInActions(hooks, contextBundles);
 
   if (customActions) {
     Object.keys(customActions).forEach((actionName) => {

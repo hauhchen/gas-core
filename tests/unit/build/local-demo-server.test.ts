@@ -15,7 +15,7 @@ const { createDemoHttpServer } = require('../../../scripts/local-demo-server.js'
 };
 
 describe('scripts/local-demo-server.js & admin-web 整合橋接端到端驗證', () => {
-  it('應啟動本機 HTTP 伺服器、提供靜態建置頁、阻擋路徑穿越並透過 admin-web 契約驅動真實 31 個核心 Action', async () => {
+  it('應啟動本機 HTTP 伺服器、提供靜態建置頁、阻擋路徑穿越並透過 admin-web 契約驅動真實 33 個核心 Action', async () => {
     const tmpDemoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gas-core-demo-'));
     fs.writeFileSync(path.join(tmpDemoDir, 'index.html'), '<div id="app"></div><script src="./bundle.js"></script>', 'utf8');
     fs.writeFileSync(path.join(tmpDemoDir, 'bundle.js'), 'export const ok = true;', 'utf8');

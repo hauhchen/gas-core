@@ -276,6 +276,77 @@ export interface CoreExportResult {
 
 export type CoreExportStrategy = (sanitizedRecords: Array<Record<string, unknown>>) => string;
 
+export type CoreContextBundleFormat = 'ai-md' | 'ai-json';
+
+export type CoreRedactionMode = 'drop' | 'mask' | 'pseudonymize' | 'truncate';
+
+export interface CoreContextFieldRedaction {
+  mode: CoreRedactionMode;
+  prefix?: string;
+  maxChars?: number;
+}
+
+export interface CoreContextFieldDef {
+  key: string;
+  label: string;
+  type: 'string' | 'number' | 'boolean' | 'date' | 'string[]' | 'enum';
+  description: string;
+  enumMeanings?: Record<string, string>;
+  redaction?: CoreContextFieldRedaction;
+}
+
+export interface CoreContextBundleLoadResult {
+  dataVersion: string;
+  appliedFilterSummary?: Record<string, unknown>;
+  records: Array<Record<string, unknown>>;
+}
+
+export interface CoreContextBundleSpec {
+  bundleId: string;
+  title: string;
+  specVersion: string;
+  minRole?: 'EDITOR' | 'ADMIN' | 'OWNER';
+  businessRules: ReadonlyArray<string>;
+  fields: ReadonlyArray<CoreContextFieldDef>;
+  suggestedPrompts?: ReadonlyArray<string>;
+  maxRecords?: number;
+  loadRecords: (ctx: CoreRequestContext, filter: Record<string, unknown>) => CoreContextBundleLoadResult;
+}
+
+export interface CoreContextBundleRequest {
+  bundleId: string;
+  format?: CoreContextBundleFormat;
+  filter?: Record<string, unknown>;
+  extraDropFields?: string[];
+  extraMaskFields?: string[];
+  chunkIndex?: number;
+  maxCharsPerChunk?: number;
+}
+
+export interface CoreContextBundleSummary {
+  bundleId: string;
+  title: string;
+  specVersion: string;
+  minRole: 'EDITOR' | 'ADMIN' | 'OWNER';
+  fieldCount: number;
+  maxRecords: number;
+  defaultRedactions: Array<{ field: string; mode: CoreRedactionMode }>;
+}
+
+export interface CoreContextBundleResult {
+  bundleId: string;
+  format: CoreContextBundleFormat;
+  bundleDigest: string;
+  chunkIndex: number;
+  totalChunks: number;
+  hasMore: boolean;
+  totalRecords: number;
+  chunkRecordCount: number;
+  estimatedTokens: number;
+  appliedRedactions: Array<{ field: string; mode: CoreRedactionMode }>;
+  content: string;
+}
+
 export interface CoreAnalyticsSummary {
   date: string;
   counters: Record<string, number>;

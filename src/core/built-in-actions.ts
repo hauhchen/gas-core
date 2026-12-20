@@ -1,6 +1,6 @@
 /**
  * @layer core
- * @responsibility 宣告式 33 個核心內建治理 Action 定義清單（Command + Registry 模式）
+ * @responsibility 宣告式 34 個核心內建治理 Action 定義清單（Command + Registry 模式）
  * @sideEffects 委派各 core 治理服務與 base 鎖／健康原語（Zero-GAS-IO-in-Core）
  * @invariants 僅 system.health 與 view.public 開啟 allowGet；僅 4 個解鎖入口開啟 bypassDevice2fa；ssot.mutate 強制 skipLockCheck=false
  */
@@ -21,6 +21,7 @@ import type {
   CoreContextBundleSpec,
   CoreExportFormat,
   CoreLifecycleHooks,
+  CoreSchemaMigrationSpec,
   CoreStorageZone,
   CoreUserRole,
 } from '../types/core';
@@ -47,8 +48,9 @@ import {
   coreListContextBundles,
 } from './context-bundle';
 import { coreExportRecords } from './export';
-import { coreMutateSsot, coreReadBundle, coreSoftDeleteFile } from './json-engine';
+import { coreMigrateSsotFile, coreMutateSsot, coreReadBundle, coreSoftDeleteFile } from './json-engine';
 import { coreGetSystemMetrics, corePurgeExpiredStorage, coreSetReadOnlyMode } from './ops-service';
+import { coreCreateMigrationRegistry } from './schema-migration';
 import { coreCommitSheetSync, corePreviewSheetSync } from './sheet-sync';
 import {
   coreCreateGuestPass,
@@ -57,12 +59,14 @@ import {
   coreRedeemGuestPass,
 } from './view-service';
 
-/** 建立 33 個核心內建宣告式 Action 註冊表 */
+/** 建立 34 個核心內建宣告式 Action 註冊表 */
 export function coreCreateBuiltInActions(
   hooks?: CoreLifecycleHooks,
-  contextBundles?: ReadonlyArray<CoreContextBundleSpec>
+  contextBundles?: ReadonlyArray<CoreContextBundleSpec>,
+  migrations?: ReadonlyArray<CoreSchemaMigrationSpec>
 ): Record<string, CoreActionDefinition> {
   const bundleRegistry = coreCreateContextBundleRegistry(contextBundles);
+  const migrationRegistry = coreCreateMigrationRegistry(migrations);
   return {
     'system.health': {
       minRole: 'GUEST',
@@ -170,7 +174,7 @@ export function coreCreateBuiltInActions(
       allowGet: true,
       handler: (ctx, payload) => {
         coreIncrementSiteMetric(ctx.sitePath, 'public.views', 1);
-        return coreGetPublicView(ctx, String(payload.fileName || ''));
+        return coreGetPublicView(ctx, String(payload.fileName || ''), migrationRegistry);
       },
     },
     'view.member': {
@@ -178,7 +182,7 @@ export function coreCreateBuiltInActions(
       isWriteAction: false,
       handler: (ctx, payload) => {
         coreIncrementSiteMetric(ctx.sitePath, 'member.views', 1);
-        return coreGetMemberView(ctx, String(payload.fileName || ''), Boolean(payload.personalScoped));
+        return coreGetMemberView(ctx, String(payload.fileName || ''), Boolean(payload.personalScoped), migrationRegistry);
       },
     },
     'view.guestPass.create': {
@@ -194,12 +198,12 @@ export function coreCreateBuiltInActions(
     'view.guestPass.redeem': {
       minRole: 'GUEST',
       isWriteAction: false,
-      handler: (ctx, payload) => coreRedeemGuestPass(ctx, String(payload.passCode || '')),
+      handler: (ctx, payload) => coreRedeemGuestPass(ctx, String(payload.passCode || ''), migrationRegistry),
     },
     'ssot.readBundle': {
       minRole: 'GUEST',
       isWriteAction: false,
-      handler: (ctx, payload) => coreReadBundle(ctx, (payload.items as CoreBundleReadItem[]) || []),
+      handler: (ctx, payload) => coreReadBundle(ctx, (payload.items as CoreBundleReadItem[]) || [], migrationRegistry),
     },
     'ssot.mutate': {
       minRole: 'EDITOR',
@@ -215,6 +219,19 @@ export function coreCreateBuiltInActions(
             // 安全不變量：外部 HTTP 請求絕不允許傳入 skipLockCheck 繞過編輯鎖
             skipLockCheck: false,
           },
+          hooks,
+          migrationRegistry
+        ),
+    },
+    'ssot.migrate': {
+      minRole: 'ADMIN',
+      isWriteAction: true,
+      handler: (ctx, payload) =>
+        coreMigrateSsotFile(
+          ctx,
+          (payload.zone as CoreStorageZone) || 'data',
+          String(payload.fileName || ''),
+          migrationRegistry,
           hooks
         ),
     },
@@ -293,7 +310,8 @@ export function coreCreateBuiltInActions(
           (payload.zone as CoreStorageZone) || 'data',
           String(payload.fileName || ''),
           String(payload.snapshotName || ''),
-          hooks
+          hooks,
+          migrationRegistry
         ),
     },
     'sheet.preview': {
@@ -323,7 +341,8 @@ export function coreCreateBuiltInActions(
             targetFileName: String(payload.targetFileName || ''),
             mergeArrayField: payload.mergeArrayField ? String(payload.mergeArrayField) : undefined,
           },
-          hooks
+          hooks,
+          migrationRegistry
         ),
     },
     'export.records': {

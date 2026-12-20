@@ -19,32 +19,45 @@ import type {
   CoreMutateOptions,
   CoreMutateResult,
   CoreRequestContext,
+  CoreSchemaMigrationSpec,
+  CoreSsotMigrateResult,
   CoreStorageZone,
 } from '../types/core';
 import { GasAppError } from '../types/error';
 import { coreAssertMinRole } from './authz';
 import { CORE_DEFAULTS, CORE_ERRORS } from './config';
 import { coreMarkBackupDirty, coreNotifyAlertHook } from './ops-service';
+import { coreMigrateSsotData, coreNormalizeWritePayloadVersion } from './schema-migration';
 import { coreGetActorInfo, coreParseErrorCodeAndMessage } from './utils';
 
-/** 讀取單一 SSOT JSON 檔案並套用多語系投影 */
+const VALID_SSOT_ZONES: Readonly<Record<CoreStorageZone, boolean>> = Object.freeze({
+  public: true,
+  member: true,
+  data: true,
+  _vault: true,
+});
+
+/** 讀取單一 SSOT JSON 檔案並套用記憶體內惰性遷移與多語系投影 */
 export function coreReadSsot<T = unknown>(
   ctx: CoreRequestContext,
   zone: CoreStorageZone,
-  fileName: string
+  fileName: string,
+  migrationRegistry?: Readonly<Record<string, CoreSchemaMigrationSpec>>
 ): T | null {
   const safeName = baseAssertSafeFileName(fileName);
   const res = baseReadJson<T>(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, zone, safeName);
   if (!res.ok || res.data === null) {
     return null;
   }
-  return baseProjectJsonLang(res.data, ctx.lang, CORE_DEFAULTS.DEFAULT_LANG) as T;
+  const migrated = coreMigrateSsotData<T>(`${zone}/${safeName}`, res.data, migrationRegistry).data;
+  return baseProjectJsonLang(migrated, ctx.lang, CORE_DEFAULTS.DEFAULT_LANG) as T;
 }
 
-/** 單次多檔聚合讀取（Bundle Read，依角色逐項過濾越權分區，不中斷其餘合法項目） */
+/** 單次多檔聚合讀取（Bundle Read，依角色逐項過濾越權分區並套用惰性遷移，不中斷其餘合法項目） */
 export function coreReadBundle(
   ctx: CoreRequestContext,
-  items: CoreBundleReadItem[]
+  items: CoreBundleReadItem[],
+  migrationRegistry?: Readonly<Record<string, CoreSchemaMigrationSpec>>
 ): Record<string, CoreBundleReadEntry> {
   const resultMap: Record<string, CoreBundleReadEntry> = {};
 
@@ -69,27 +82,37 @@ export function coreReadBundle(
     }
 
     const readRes = baseReadJson(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, item.zone, safeName);
-    resultMap[item.key] = readRes.ok
-      ? {
-          ok: true,
-          data: baseProjectJsonLang(readRes.data, ctx.lang, CORE_DEFAULTS.DEFAULT_LANG),
-          lastUpdated: readRes.lastUpdated,
-        }
-      : {
-          ok: false,
-          code: readRes.code,
-          data: null,
-        };
+    if (!readRes.ok) {
+      resultMap[item.key] = {
+        ok: false,
+        code: readRes.code,
+        data: null,
+      };
+      return;
+    }
+
+    try {
+      const migrated = coreMigrateSsotData(`${item.zone}/${safeName}`, readRes.data, migrationRegistry).data;
+      resultMap[item.key] = {
+        ok: true,
+        data: baseProjectJsonLang(migrated, ctx.lang, CORE_DEFAULTS.DEFAULT_LANG),
+        lastUpdated: readRes.lastUpdated,
+      };
+    } catch (migErr: unknown) {
+      const parsed = coreParseErrorCodeAndMessage(migErr, CORE_ERRORS.ERR_CORE_SCHEMA_VERSION_UNSUPPORTED);
+      resultMap[item.key] = { ok: false, code: parsed.code, data: null };
+    }
   });
 
   return resultMap;
 }
 
-/** Template Method 標準 SSOT 寫入交易原語（唯讀 -> RBAC -> 熔斷 -> 90s 鎖 -> onBeforeValidate -> 寫入快照 -> 稽核 -> onAfterWrite） */
+/** Template Method 標準 SSOT 寫入交易原語（唯讀 -> RBAC -> 熔斷 -> 90s 鎖 -> 版本正規化 -> onBeforeValidate -> 寫入快照 -> 稽核 -> onAfterWrite） */
 export function coreMutateSsot(
   ctx: CoreRequestContext,
   opts: CoreMutateOptions,
-  hooks?: CoreLifecycleHooks
+  hooks?: CoreLifecycleHooks,
+  migrationRegistry?: Readonly<Record<string, CoreSchemaMigrationSpec>>
 ): CoreMutateResult {
   if (ctx.readOnlyMode) {
     throw new GasAppError(CORE_ERRORS.ERR_CORE_READ_ONLY_MODE, '系統目前處於唯讀維護模式，已暫停寫入');
@@ -134,9 +157,11 @@ export function coreMutateSsot(
     }
   }
 
+  const normalizedPayload = coreNormalizeWritePayloadVersion(resourceKey, opts.payload, migrationRegistry);
+
   // 1. 強型別寫前驗證鉤子（不通過直接拋出 ERR_APP_* 中止寫入）
   if (hooks?.onBeforeValidate) {
-    hooks.onBeforeValidate(ctx, resourceKey, opts.payload);
+    hooks.onBeforeValidate(ctx, resourceKey, normalizedPayload);
   }
 
   // 2. 樂觀鎖寫入與寫前快照
@@ -145,7 +170,7 @@ export function coreMutateSsot(
     ctx.sitePath,
     opts.zone,
     safeName,
-    opts.payload,
+    normalizedPayload,
     opts.expectedLastUpdated ?? null,
     actor.email
   );
@@ -168,7 +193,7 @@ export function coreMutateSsot(
   let projectionWarning: string | undefined;
   if (hooks?.onAfterWrite) {
     try {
-      hooks.onAfterWrite(ctx, resourceKey, opts.payload);
+      hooks.onAfterWrite(ctx, resourceKey, normalizedPayload);
     } catch (err: unknown) {
       projectionOk = false;
       projectionWarning = baseFormatErrorMessage(err);
@@ -212,5 +237,89 @@ export function coreSoftDeleteFile(
   return {
     lastUpdated: delRes.deletedAt || new Date().toISOString(),
     projectionOk: true,
+  };
+}
+
+/** 手動將指定 SSOT 舊檔落盤升級至最新 Schema 版本（ADMIN 以上，受唯讀、編輯鎖、樂觀鎖、寫前快照與 WAL 稽核保護；已為新版時冪等免寫） */
+export function coreMigrateSsotFile(
+  ctx: CoreRequestContext,
+  zone: CoreStorageZone,
+  fileName: string,
+  migrationRegistry?: Readonly<Record<string, CoreSchemaMigrationSpec>>,
+  hooks?: CoreLifecycleHooks
+): CoreSsotMigrateResult {
+  if (ctx.readOnlyMode) {
+    throw new GasAppError(CORE_ERRORS.ERR_CORE_READ_ONLY_MODE, '系統目前處於唯讀維護模式，無法執行 Schema 遷移');
+  }
+  coreAssertMinRole(ctx, 'ADMIN');
+
+  if (!Object.prototype.hasOwnProperty.call(VALID_SSOT_ZONES, zone)) {
+    throw new GasAppError(CORE_ERRORS.ERR_CORE_INVALID_REQUEST, `無效之儲存分區 (${String(zone)})`);
+  }
+  const safeName = baseAssertSafeFileName(fileName);
+  const resourceKey = `${zone}/${safeName}`;
+
+  if (!migrationRegistry || !Object.prototype.hasOwnProperty.call(migrationRegistry, resourceKey)) {
+    throw new GasAppError(
+      CORE_ERRORS.ERR_CORE_INVALID_REQUEST,
+      `找不到已註冊之 Schema 遷移規格 (${resourceKey})`
+    );
+  }
+
+  const readRes = baseReadJson(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, zone, safeName);
+  if (!readRes.ok || readRes.data === null) {
+    const mappedCode =
+      readRes.code === BASE_ERRORS.ERR_BASE_STORAGE_NOT_FOUND ? CORE_ERRORS.ERR_CORE_NOT_FOUND : readRes.code;
+    throw new GasAppError(mappedCode, `找不到目標 SSOT 檔案 (${resourceKey})`);
+  }
+
+  const migrated = coreMigrateSsotData(resourceKey, readRes.data, migrationRegistry);
+  if (!migrated.isMigrated) {
+    return {
+      zone,
+      fileName: safeName,
+      resourceKey,
+      fromVersion: migrated.fromVersion,
+      toVersion: migrated.toVersion,
+      isMigrated: false,
+      stepsApplied: 0,
+      lastUpdated: readRes.lastUpdated,
+    };
+  }
+
+  const mutateRes = coreMutateSsot(
+    ctx,
+    {
+      zone,
+      fileName: safeName,
+      payload: migrated.data,
+      expectedLastUpdated: readRes.lastUpdated,
+      skipLockCheck: false,
+    },
+    hooks,
+    migrationRegistry
+  );
+
+  const actor = coreGetActorInfo(ctx, 'admin');
+  baseAppendAuditLog(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, {
+    action: 'SSOT_MIGRATE',
+    actor: actor.email,
+    deviceId: actor.deviceId,
+    resourceKey,
+    fromVersion: migrated.fromVersion,
+    toVersion: migrated.toVersion,
+    stepsApplied: migrated.stepsApplied,
+    lastUpdated: mutateRes.lastUpdated,
+  });
+
+  return {
+    zone,
+    fileName: safeName,
+    resourceKey,
+    fromVersion: migrated.fromVersion,
+    toVersion: migrated.toVersion,
+    isMigrated: true,
+    stepsApplied: migrated.stepsApplied,
+    lastUpdated: mutateRes.lastUpdated,
   };
 }

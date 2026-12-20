@@ -41,7 +41,7 @@ description: 當使用者要求執行 Code Review、審查 PR/Diff、檢查安�
 - 若 `src/base/` 新增了新的 GAS 服務呼叫，是否同步核對 `src/appsscript.json` 的 `oauthScopes`（並記錄下游升級需同步更新 manifest）？
 
 ### 象限 D：外部協定與持久化資料相容性（`COMPATIBILITY`）
-- 是否破壞 `CoreApiRequest` / `CoreApiResponse` 欄位形狀、既有核心內建 Action 名稱（現共 33 個）或既有錯誤碼語意？
+- 是否破壞 `CoreApiRequest` / `CoreApiResponse` 欄位形狀、既有核心內建 Action 名稱（現共 34 個）或既有錯誤碼語意？
 - 是否破壞 Drive JSON 檔案結構或 `GAS-HMAC-CTR-SHA256` 加密信封格式（必須與 `scripts/decrypt-backup.js` 保持 100% 互通）？
 - 若變更 `gas-core` 公開匯出 API，是否同步更新型別契約、規格文件與版本升級說明？
 

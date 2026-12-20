@@ -24,6 +24,7 @@ import type {
   CoreMiddleware,
   CoreMiddlewareContext,
   CoreRequestContext,
+  CoreSchemaMigrationSpec,
 } from '../types/core';
 import { GasAppError } from '../types/error';
 import { coreIncrementSiteMetric } from './analytics';
@@ -37,9 +38,10 @@ import { coreNormalizeSitePath, coreParseErrorCodeAndMessage } from './utils';
 export function coreCreateActionRegistry(
   customActions?: Record<string, CoreActionDefinition>,
   hooks?: CoreLifecycleHooks,
-  contextBundles?: ReadonlyArray<CoreContextBundleSpec>
+  contextBundles?: ReadonlyArray<CoreContextBundleSpec>,
+  migrations?: ReadonlyArray<CoreSchemaMigrationSpec>
 ): Readonly<Record<string, CoreActionDefinition>> {
-  const registry: Record<string, CoreActionDefinition> = coreCreateBuiltInActions(hooks, contextBundles);
+  const registry: Record<string, CoreActionDefinition> = coreCreateBuiltInActions(hooks, contextBundles, migrations);
 
   if (customActions) {
     Object.keys(customActions).forEach((actionName) => {

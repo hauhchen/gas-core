@@ -14,6 +14,7 @@ import type {
   CoreInitSystemResult,
   CoreLifecycleHooks,
   CoreMiddleware,
+  CoreSchemaMigrationSpec,
   CoreWeeklyBackupJobResult,
 } from './core';
 
@@ -22,6 +23,7 @@ export interface GasAppConfig {
   hooks?: CoreLifecycleHooks;
   middlewares?: CoreMiddleware[];
   contextBundles?: ReadonlyArray<CoreContextBundleSpec>;
+  migrations?: ReadonlyArray<CoreSchemaMigrationSpec>;
 }
 
 export interface GasAppInstance {

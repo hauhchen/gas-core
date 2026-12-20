@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Added
+- 新增 **SSOT Schema 版本與惰性遷移引擎**（`src/core/schema-migration.ts`、`coreCreateMigrationRegistry`、`coreResolveSchemaVersion`、`coreMigrateSsotData`、`coreNormalizeWritePayloadVersion`、`coreMigrateSsotFile` 與錯誤碼 `ERR_CORE_SCHEMA_VERSION_UNSUPPORTED`）：
+  - 透過 `createGasApp({ migrations })` 宣告 `CoreSchemaMigrationSpec`：讀取期（`coreReadSsot`、`ssot.readBundle`、`view.public`、`view.member`）於記憶體內執行不可變惰性升級（零額外 Drive 寫入）；寫入期（`ssot.mutate`）自動標記 `_schemaVersion` 並支援純陣列檔自訂 `detectVersion`；`history.restore` 還原舊版歷史快照時自動升級至最新版；讀寫高於程式支援之未來版本一律 Fail-Closed 拒絕。
+  - 新增內建 Action **`ssot.migrate`**（`minRole: 'ADMIN'`、`isWriteAction: true`，內建核心 Action 總數由 33 個擴充至 34 個），受唯讀模式、90s 編輯鎖、樂觀鎖、寫前快照與 `SSOT_MIGRATE` WAL 稽核保護，且對已是最新版檔案維持冪等免寫。
 - 新增 **AI-Ready Context Bundle（脫敏語境包）匯出引擎**（`src/core/context-bundle.ts`、`coreCreateContextBundleRegistry`、`coreListContextBundles`、`coreExportContextBundle`、`coreEstimateContextTokens` 與 `CORE_CONTEXT_BUNDLE_RENDERERS`）：
   - 支援宣告式 `CoreContextBundleSpec`（白名單欄位投影、Enum 語意與商業規則摘要）、4 種不可弱化脫敏模式（`drop` / `mask` / 同批次穩定 `pseudonymize` / `truncate`）、巢狀點路徑讀取與單向收緊（`extraDropFields` / `extraMaskFields`）。
   - 內建 `ai-md`（YAML Frontmatter ＋ Schema／Enum 字典 ＋ 緊湊 CSV）與 `ai-json`（柱狀 `columns/rows` 壓縮）策略渲染、無狀態確定性分塊（Chunking）、零依賴 Token 估算器與 `EXPORT_CONTEXT_BUNDLE` WAL 稽核。

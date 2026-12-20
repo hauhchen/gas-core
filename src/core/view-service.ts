@@ -15,33 +15,39 @@ import type {
   CoreGuestPassRecord,
   CoreGuestPassRedeemResult,
   CoreRequestContext,
+  CoreSchemaMigrationSpec,
 } from '../types/core';
 import { GasAppError } from '../types/error';
 import { coreAssertAccountActive, coreAssertMinRole } from './authz';
 import { CORE_DEFAULTS, CORE_ERRORS } from './config';
 import { coreReadSsot } from './json-engine';
 
-/** 查詢公開視圖（免登入可讀） */
-export function coreGetPublicView(ctx: CoreRequestContext, fileName: string): unknown {
+/** 查詢公開視圖（免登入可讀，支援記憶體內惰性遷移） */
+export function coreGetPublicView(
+  ctx: CoreRequestContext,
+  fileName: string,
+  migrationRegistry?: Readonly<Record<string, CoreSchemaMigrationSpec>>
+): unknown {
   const safeName = baseAssertSafeFileName(fileName);
-  const data = coreReadSsot(ctx, 'public', safeName);
+  const data = coreReadSsot(ctx, 'public', safeName, migrationRegistry);
   if (data === null) {
     throw new GasAppError(CORE_ERRORS.ERR_CORE_NOT_FOUND, `找不到公開視圖 (${safeName})`);
   }
   return data;
 }
 
-/** 查詢會員專屬視圖（需 MEMBER 且帳號 ACTIVE；支援 personalScoped 僅回傳本人資料） */
+/** 查詢會員專屬視圖（需 MEMBER 且帳號 ACTIVE；支援 personalScoped 本人資料隔離與惰性遷移） */
 export function coreGetMemberView(
   ctx: CoreRequestContext,
   fileName: string,
-  personalScoped = false
+  personalScoped = false,
+  migrationRegistry?: Readonly<Record<string, CoreSchemaMigrationSpec>>
 ): unknown {
   coreAssertMinRole(ctx, 'MEMBER');
   coreAssertAccountActive(ctx);
 
   const safeName = baseAssertSafeFileName(fileName);
-  const raw = coreReadSsot<unknown>(ctx, 'member', safeName);
+  const raw = coreReadSsot<unknown>(ctx, 'member', safeName, migrationRegistry);
   if (raw === null) {
     throw new GasAppError(CORE_ERRORS.ERR_CORE_NOT_FOUND, `找不到會員視圖 (${safeName})`);
   }
@@ -126,8 +132,12 @@ export function coreCreateGuestPass(
   return { passId, passCode: rawCode, targetFile: safeTarget, expiresAt };
 }
 
-/** 訪客憑通行碼解鎖指定受保護文件（透過共用 rate-limit 防暴力猜解，每小時限誤 10 次） */
-export function coreRedeemGuestPass(ctx: CoreRequestContext, passCode: string): CoreGuestPassRedeemResult {
+/** 訪客憑通行碼解鎖指定受保護文件（透過共用 rate-limit 防暴力猜解，每小時限誤 10 次；支援惰性遷移） */
+export function coreRedeemGuestPass(
+  ctx: CoreRequestContext,
+  passCode: string,
+  migrationRegistry?: Readonly<Record<string, CoreSchemaMigrationSpec>>
+): CoreGuestPassRedeemResult {
   const cleanCode = String(passCode || '').trim().toUpperCase();
   if (!cleanCode) {
     throw new GasAppError(CORE_ERRORS.ERR_CORE_GUEST_PASS_INVALID, '請輸入來賓通行碼');
@@ -166,8 +176,9 @@ export function coreRedeemGuestPass(ctx: CoreRequestContext, passCode: string): 
     throw new GasAppError(CORE_ERRORS.ERR_CORE_GUEST_PASS_INVALID, '通行碼無效或已過期');
   }
 
-  const memberContent = coreReadSsot(ctx, 'member', matched.targetFile);
-  const content = memberContent !== null ? memberContent : coreReadSsot(ctx, 'public', matched.targetFile);
+  const memberContent = coreReadSsot(ctx, 'member', matched.targetFile, migrationRegistry);
+  const content =
+    memberContent !== null ? memberContent : coreReadSsot(ctx, 'public', matched.targetFile, migrationRegistry);
   if (content === null) {
     throw new GasAppError(CORE_ERRORS.ERR_CORE_NOT_FOUND, '通行碼對應的目標文件不存在');
   }

@@ -13,6 +13,7 @@ import { baseReadJson, baseWriteJson } from '../base/storage';
 import type {
   CoreLifecycleHooks,
   CoreRequestContext,
+  CoreSchemaMigrationSpec,
   CoreSheetSyncCommitResult,
   CoreSheetSyncPreviewResult,
   CoreStorageZone,
@@ -21,6 +22,7 @@ import { GasAppError, isGasAppError } from '../types/error';
 import { coreAssertMinRole } from './authz';
 import { CORE_DEFAULTS, CORE_ERRORS } from './config';
 import { coreMutateSsot } from './json-engine';
+import { coreMigrateSsotData } from './schema-migration';
 
 interface SheetIdempotencyLedgerStore {
   keys?: Record<string, string>;
@@ -150,7 +152,8 @@ export function coreCommitSheetSync(
     targetFileName: string;
     mergeArrayField?: string;
   },
-  hooks?: CoreLifecycleHooks
+  hooks?: CoreLifecycleHooks,
+  migrationRegistry?: Readonly<Record<string, CoreSchemaMigrationSpec>>
 ): CoreSheetSyncCommitResult {
   if (ctx.readOnlyMode) {
     throw new GasAppError(CORE_ERRORS.ERR_CORE_READ_ONLY_MODE, '系統目前處於唯讀維護模式，無法執行試算表匯入');
@@ -187,7 +190,17 @@ export function coreCommitSheetSync(
     targetZone,
     safeTargetFile
   );
-  const currentDoc: Record<string, unknown> = existingRes.ok && existingRes.data ? { ...existingRes.data } : {};
+  let currentDoc: Record<string, unknown> = {};
+  if (existingRes.ok && existingRes.data !== null) {
+    const migratedExisting = coreMigrateSsotData<Record<string, unknown>>(
+      `${targetZone}/${safeTargetFile}`,
+      existingRes.data,
+      migrationRegistry
+    ).data;
+    if (migratedExisting && typeof migratedExisting === 'object' && !Array.isArray(migratedExisting)) {
+      currentDoc = { ...migratedExisting };
+    }
+  }
   const arrayField = opts.mergeArrayField || 'items';
   const currentList = Array.isArray(currentDoc[arrayField]) ? (currentDoc[arrayField] as unknown[]) : [];
 
@@ -203,7 +216,8 @@ export function coreCommitSheetSync(
       expectedLastUpdated: existingRes.lastUpdated,
       skipLockCheck: true,
     },
-    hooks
+    hooks,
+    migrationRegistry
   );
 
   preview.validRecords.forEach((rec) => {

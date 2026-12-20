@@ -53,7 +53,7 @@ src/standalone.ts (或下游 src/index.ts)
    - 嚴禁檔案頂層執行 GAS 外部服務副作用（維持 Lazy Initialization），且 GAS 執行期層（`types/`、`base/`、`core/`、`standalone.ts`）一律採同步函式，禁止使用 `async` / 回傳 `Promise`（僅 Node 建置期 `src/build/` 允許 `async`）。
 2. **AI-First 命名規範**：詳見 `docs/specs/05-naming-conventions.md`；核心紅線為 `kebab-case` 檔名、`base*`/`core*` 層級前綴、禁用模糊動詞（`handle`/`process`/`do`/`manage`/`execute`）、強制數值單位後綴（`_MS`/`_SEC`/`_BYTES`/`_LIMIT` 等）、統一拋出 `GasAppError`。
 3. **機器可讀模組標頭契約**：每個 `src/` 檔案頂部必須包含固定 4 欄結構化標頭（`@layer`、`@responsibility`、`@sideEffects`、`@invariants`），且單檔建議維持在 300～350 行以內（警戒門檻 420 行），讓 AI 自動化 Code Review 能完整載入並精準核對不變量。
-4. **外部協定與持久化資料向下相容**：任何重構必須 100% 保留 Drive JSON 結構、加密信封格式（`GAS-HMAC-CTR-SHA256`）、HTTP `CoreApiRequest` / `CoreApiResponse` 欄位與既有核心內建 Action 名稱（現共 33 個）。
+4. **外部協定與持久化資料向下相容**：任何重構必須 100% 保留 Drive JSON 結構、加密信封格式（`GAS-HMAC-CTR-SHA256`）、HTTP `CoreApiRequest` / `CoreApiResponse` 欄位與既有核心內建 Action 名稱（現共 34 個）。
 
 ---
 

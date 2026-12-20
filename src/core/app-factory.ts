@@ -20,11 +20,11 @@ function buildJsonTextOutput(payload: CoreApiResponse): GoogleAppsScript.Content
   return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/** Facade + Factory：組裝獨立的 gas-core 應用實例（含 33 個內建 Action、下游擴充、Hooks、Context Bundles 與 Middlewares） */
+/** Facade + Factory：組裝獨立的 gas-core 應用實例（含 34 個內建 Action、下游擴充、Hooks、Context Bundles、Schema Migrations 與 Middlewares） */
 export function createGasApp(config: GasAppConfig = {}): GasAppInstance {
   const hooks = config.hooks || {};
   const customMiddlewares = config.middlewares || [];
-  const actionRegistry = coreCreateActionRegistry(config.actions, hooks, config.contextBundles);
+  const actionRegistry = coreCreateActionRegistry(config.actions, hooks, config.contextBundles, config.migrations);
 
   const dispatch = (req: CoreApiRequest): CoreApiResponse =>
     coreDispatchRequest(req, actionRegistry, hooks, customMiddlewares);

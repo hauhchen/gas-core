@@ -9,17 +9,20 @@ import { baseReadAuditLogs } from '../base/audit-archive';
 import { baseAppendAuditLog } from '../base/audit-buffer';
 import { BASE_ERRORS } from '../base/config';
 import { baseListHistorySnapshots, baseReadHistorySnapshot } from '../base/history-snapshot';
+import { baseAssertSafeFileName } from '../base/json-utils';
 import type { BaseAuditLogRecord, BaseHistorySnapshotInfo } from '../types/base';
 import type {
   CoreLifecycleHooks,
   CoreMutateResult,
   CoreRequestContext,
+  CoreSchemaMigrationSpec,
   CoreStorageZone,
 } from '../types/core';
 import { GasAppError, isGasAppError } from '../types/error';
 import { coreAssertMinRole } from './authz';
 import { CORE_DEFAULTS, CORE_ERRORS } from './config';
 import { coreMutateSsot } from './json-engine';
+import { coreMigrateSsotData } from './schema-migration';
 
 /** 查詢最近的操作稽核日誌（ADMIN 以上；自動合併熱緩衝小檔與冷歸檔 Google Sheet） */
 export function coreListAuditLogs(ctx: CoreRequestContext, limit = 50): BaseAuditLogRecord[] {
@@ -37,26 +40,28 @@ export function coreListHistorySnapshots(
   return baseListHistorySnapshots(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, zone, fileName);
 }
 
-/** 從指定歷史快照還原檔案內容（ADMIN 以上，受 readOnlyMode 保護） */
+/** 從指定歷史快照還原檔案內容（ADMIN 以上，受 readOnlyMode 保護；若已註冊遷移規則會自動升級舊快照至最新版） */
 export function coreRestoreHistorySnapshot(
   ctx: CoreRequestContext,
   zone: CoreStorageZone,
   fileName: string,
   snapshotName: string,
-  hooks?: CoreLifecycleHooks
+  hooks?: CoreLifecycleHooks,
+  migrationRegistry?: Readonly<Record<string, CoreSchemaMigrationSpec>>
 ): CoreMutateResult {
   if (ctx.readOnlyMode) {
     throw new GasAppError(CORE_ERRORS.ERR_CORE_READ_ONLY_MODE, '系統目前處於唯讀維護模式，無法還原快照');
   }
   coreAssertMinRole(ctx, 'ADMIN');
 
+  const safeName = baseAssertSafeFileName(fileName);
   let restoredPayload: unknown;
   try {
     restoredPayload = baseReadHistorySnapshot(
       CORE_DEFAULTS.ORG_NAMESPACE,
       ctx.sitePath,
       zone,
-      fileName,
+      safeName,
       snapshotName
     );
   } catch (err: unknown) {
@@ -71,21 +76,24 @@ export function coreRestoreHistorySnapshot(
     throw err;
   }
 
+  const migratedPayload = coreMigrateSsotData(`${zone}/${safeName}`, restoredPayload, migrationRegistry).data;
+
   const result = coreMutateSsot(
     ctx,
     {
       zone,
-      fileName,
-      payload: restoredPayload,
+      fileName: safeName,
+      payload: migratedPayload,
       skipLockCheck: true,
     },
-    hooks
+    hooks,
+    migrationRegistry
   );
 
   baseAppendAuditLog(CORE_DEFAULTS.ORG_NAMESPACE, ctx.sitePath, {
     action: 'HISTORY_RESTORE',
     actor: ctx.identity ? ctx.identity.email : 'admin',
-    resourceKey: `${zone}/${fileName}`,
+    resourceKey: `${zone}/${safeName}`,
     snapshotName,
     lastUpdated: result.lastUpdated,
   });

@@ -11,6 +11,8 @@ export interface GasAppConfig {
   actions?: Record<string, CoreActionDefinition>;
   hooks?: CoreLifecycleHooks;
   middlewares?: CoreMiddleware[];
+  contextBundles?: ReadonlyArray<CoreContextBundleSpec>;
+  migrations?: ReadonlyArray<CoreSchemaMigrationSpec>;
 }
 
 export function createGasApp(config?: GasAppConfig): GasAppInstance;
@@ -18,7 +20,7 @@ export function exposeGasEntrypoints(app: GasAppInstance): void;
 ```
 
 - **`createGasApp(config)`**：
-  1. 建立內建 **33 個核心治理 Action** 的宣告式註冊表（`CoreActionRegistry`）。
+  1. 建立內建 **34 個核心治理 Action** 的宣告式註冊表（`CoreActionRegistry`）。
   2. 合併下游傳入之 `config.actions`；若嘗試覆寫核心 **11 個保留命名空間**（`system.*`、`auth.*`、`authz.*`、`view.*`、`ssot.*`、`lock.*`、`audit.*`、`history.*`、`sheet.*`、`export.*`、`analytics.*`）立即於啟動期拋出 `GasAppError`。
   3. 綁定 `config.hooks`（`onBeforeValidate`、`onAfterWrite`、`onResolveUserRole`、`onDailyMaintenance`、`onWeeklyBackup`、`onAlert`）與 `config.middlewares`。
   4. 回傳具備 `dispatch(req)`、`doGet(e)`、`doPost(e)` 等方法的 `GasAppInstance`。
@@ -55,7 +57,7 @@ export interface CoreActionDefinition<TPayload = Record<string, unknown>, TResul
   handler: (ctx: CoreRequestContext, payload: TPayload, auth: BaseAuthContext) => TResult;
 }
 ```
-- 33 個核心內建 Action 皆以 `CoreActionDefinition` 顯式宣告（`allowGet: true` 僅限 `system.health` 與 `view.public`；`bypassDevice2fa: true` 僅限 `auth.status`、`auth.sendOtp`、`auth.verifyOtp`、`auth.unlockRecovery`；白名單 CRUD 涵蓋 `authz.whitelist.list` / `authz.whitelist.upsert` / `authz.whitelist.remove`，裝置管理涵蓋 `auth.listDevices` / `auth.approveDevice` / `auth.revokeDevice`，脫敏匯出涵蓋 `export.records` / `export.listBundles` / `export.contextBundle`）。
+- 34 個核心內建 Action 皆以 `CoreActionDefinition` 顯式宣告（`allowGet: true` 僅限 `system.health` 與 `view.public`；`bypassDevice2fa: true` 僅限 `auth.status`、`auth.sendOtp`、`auth.verifyOtp`、`auth.unlockRecovery`；白名單 CRUD 涵蓋 `authz.whitelist.list` / `authz.whitelist.upsert` / `authz.whitelist.remove`，裝置管理涵蓋 `auth.listDevices` / `auth.approveDevice` / `auth.revokeDevice`，SSOT 治理含 `ssot.readBundle` / `ssot.mutate` / `ssot.migrate` / `ssot.softDelete`，脫敏匯出涵蓋 `export.records` / `export.listBundles` / `export.contextBundle`）。
 
 ---
 
@@ -68,7 +70,8 @@ export interface CoreActionDefinition<TPayload = Record<string, unknown>, TResul
 | `coreGetAuthStatus` / `coreListBoundDevices` / `coreApproveDevice` / `coreRevokeDevice` | `src/core/auth-devices.ts` | 登入狀態（含 `name` / `externalRef`）、分級 2FA 設備綁定閉環與嚴格脫敏已綁定裝置清單。 |
 | `coreReadSsot` / `coreReadBundle` | `src/core/json-engine.ts` | 單檔與多檔聚合讀取（按分區獨立過濾越權項，並透過 `baseProjectJsonLang` 套用 `--lang` 多語系投影）。 |
 | `coreMutateSsot(ctx, opts, hooks?)` | `src/core/json-engine.ts` | **Template Method 標準寫入交易**：① 唯讀與熔斷 → ② 90s 編輯鎖 → ③ `hooks.onBeforeValidate` → ④ 樂觀鎖與寫前快照 → ⑤ 稽核日誌 → ⑥ Best-Effort `hooks.onAfterWrite`。 |
-| `coreSoftDeleteFile` | `src/core/json-engine.ts` | 整檔軟刪除搬移至 `_vault/_trash/`（保留 30 天）。 |
+| `coreSoftDeleteFile` / `coreMigrateSsotFile` | `src/core/json-engine.ts` | 整檔軟刪除搬移至 `_vault/_trash/`（保留 30 天）；`coreMigrateSsotFile`（`ssot.migrate`）手動落盤升級舊版 Schema 檔案並維持冪等免寫。 |
+| `coreCreateMigrationRegistry` / `coreMigrateSsotData` / `coreNormalizeWritePayloadVersion` | `src/core/schema-migration.ts` | 純函式 Schema 遷移註冊表與記憶體內惰性升級引擎（支援 `_schemaVersion` 與自訂 `detectVersion`、高版本 Fail-Closed 拋出 `ERR_CORE_SCHEMA_VERSION_UNSUPPORTED`）。 |
 | `corePreviewSheetSync` / `coreCommitSheetSync` | `src/core/sheet-sync.ts` | 試算表兩段式預覽與寫入（搭配 `_vault/_sheet-idempotency-ledger.json` 冪等帳本）。 |
 | `coreExportRecords` | `src/core/export.ts` | 透過 **`CORE_EXPORT_STRATEGIES`**（`csv` / `json`）執行脫敏與格式化匯出。 |
 | `coreListContextBundles` / `coreExportContextBundle` / `coreEstimateContextTokens` | `src/core/context-bundle.ts` / `src/core/context-bundle-renderers.ts` | AI-Ready Context Bundle（白名單投影、4 種不可放寬脫敏、`CORE_CONTEXT_BUNDLE_RENDERERS` `ai-md`/`ai-json` 策略渲染、無狀態確定性分塊、WAL `EXPORT_CONTEXT_BUNDLE` 稽核）。 |

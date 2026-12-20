@@ -11,7 +11,7 @@
 ## 繁體中文
 
 ### 專案現況
-- **最新版本 `v1.2.0`**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（21 支純原語模組 ＋ 桶檔 `index.ts`）、Tier 2 `src/core/`（17 支治理模組 ＋ 桶檔 `index.ts`，33 個宣告式內建 Action、`Zero-GAS-IO-in-Core`，含 AI-Ready Context Bundle 脫敏語境包匯出引擎）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、`src/testing/`（可匯出測試夾具 `gas-core/testing` 含故障注入）、可匯出零依賴 TypeScript SDUI 管理後台薄框架（[admin-web/](admin-web/)、`gas-core/admin-web` 與 `gas-core-web-build` CLI ＋ 整合示範入口 [demo/](demo/) ＋ `npm run build:demo` / `npm run ops:demo`）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 與 [examples/admin-web-demo/](examples/admin-web-demo/) 範例、零依賴實機 E2E 煙霧測試（`npm run test:e2e`），以及 **25 支測試檔、81 個 Vitest 測試案例**全數通過 7 階段 `npm run check` 驗證。
+- **最新版本 `v1.2.0`**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（21 支純原語模組 ＋ 桶檔 `index.ts`）、Tier 2 `src/core/`（18 支治理模組 ＋ 桶檔 `index.ts`，34 個宣告式內建 Action、`Zero-GAS-IO-in-Core`，含 AI-Ready Context Bundle 脫敏語境包與 SSOT Schema 惰性遷移引擎）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、`src/testing/`（可匯出測試夾具 `gas-core/testing` 含故障注入）、可匯出零依賴 TypeScript SDUI 管理後台薄框架（[admin-web/](admin-web/)、`gas-core/admin-web` 與 `gas-core-web-build` CLI ＋ 整合示範入口 [demo/](demo/) ＋ `npm run build:demo` / `npm run ops:demo`）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 與 [examples/admin-web-demo/](examples/admin-web-demo/) 範例、零依賴實機 E2E 煙霧測試（`npm run test:e2e`），以及 **26 支測試檔、86 個 Vitest 測試案例**全數通過 7 階段 `npm run check` 驗證。
 
 ### 核心架構與特色
 
@@ -26,7 +26,7 @@
 - **Tier 2 核心治理引擎（`src/core/`）— `Zero-GAS-IO-in-Core`**：
   - **Facade + Factory**：`createGasApp(config)`（多實例零單例污染）與 `exposeGasEntrypoints(app)` 掛載 GAS 5 大頂層入口。
   - **6 步安全 Middleware Pipeline**：`resolveAction`（`GET` 白名單）→ `auth` → `device2fa`（`bypassDevice2fa` 防死鎖）→ `guard`（RBAC 與 `readOnlyMode`）→ `metrics` → 下游自訂 middlewares → handler。
-  - **33 個宣告式內建治理 Action**（受 11 個核心保留命名空間保護，含完整白名單 CRUD `authz.whitelist.list` / `upsert` / `remove`、脫敏裝置列表 `auth.listDevices` 與 AI-Ready Context Bundle 匯出 `export.listBundles` / `export.contextBundle`）。
+  - **34 個宣告式內建治理 Action**（受 11 個核心保留命名空間保護，含完整白名單 CRUD `authz.whitelist.list` / `upsert` / `remove`、脫敏裝置列表 `auth.listDevices`、SSOT Schema 遷移 `ssot.migrate` 與 AI-Ready Context Bundle 匯出 `export.listBundles` / `export.contextBundle`）。
   - **Template Method SSOT 寫入交易**（`coreMutateSsot`）、Google Sheets 兩段式冪等匯入、Strategy 脫敏 CSV/JSON 匯出，以及統一排程編排器（`scheduler.ts` ＋ `onDailyMaintenance` / `onWeeklyBackup` / `onAlert` 鉤子）。
 - **零依賴 SDUI 管理後台薄框架（`admin-web/`）**：
   - 嚴格 4 層單向拓撲（`types.ts` ← `pipeline/` ← `engine/` ← `shell/`），內建 `GasAdapter` / `HttpAdapter` / `MockAdapter`、Cache-First 版本驗證（`notModified`）、草稿批次提交（`batch.commit`）、`--aw-*` Theme CSS 變數換膚、可抽換 Layout 與建置期可選 `--pwa` 封裝。
@@ -87,7 +87,7 @@ exposeGasEntrypoints(app);
 ## English
 
 ### Project Status
-- **Latest Release `v1.2.0`**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (21 pure primitive modules + barrel `index.ts`), Tier 2 `src/core/` (17 governance modules + barrel `index.ts`, 33 declarative actions, `Zero-GAS-IO-in-Core`, including AI-Ready Context Bundle export), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), `src/testing/` (`gas-core/testing` exportable GAS mock with fault injection), exportable zero-dependency TypeScript SDUI Admin Web Framework (`gas-core/admin-web` + `gas-core-web-build` CLI + integrated `demo/` + `npm run ops:demo`), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` & `examples/admin-web-demo/` starters, zero-dependency live E2E smoke test (`npm run test:e2e`), and **81 Vitest tests (25 suites)** verified via the 7-stage `npm run check` gate.
+- **Latest Release `v1.2.0`**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (21 pure primitive modules + barrel `index.ts`), Tier 2 `src/core/` (18 governance modules + barrel `index.ts`, 34 declarative actions, `Zero-GAS-IO-in-Core`, including AI-Ready Context Bundle export & SSOT Schema lazy migration), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), `src/testing/` (`gas-core/testing` exportable GAS mock with fault injection), exportable zero-dependency TypeScript SDUI Admin Web Framework (`gas-core/admin-web` + `gas-core-web-build` CLI + integrated `demo/` + `npm run ops:demo`), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` & `examples/admin-web-demo/` starters, zero-dependency live E2E smoke test (`npm run test:e2e`), and **86 Vitest tests (26 suites)** verified via the 7-stage `npm run check` gate.
 
 ### Core Architecture & Highlights
 
@@ -102,7 +102,7 @@ exposeGasEntrypoints(app);
 - **Tier 2 Governance Engine (`src/core/`) — `Zero-GAS-IO-in-Core`**:
   - **Facade + Factory**: `createGasApp(config)` (multi-instance safe) and `exposeGasEntrypoints(app)` for GAS's 5 top-level entrypoints.
   - **6-Step Middleware Pipeline**: `resolveAction` (`GET` allowlist) → `auth` → `device2fa` (`bypassDevice2fa` deadlock guard) → `guard` (RBAC & `readOnlyMode`) → `metrics` → custom middlewares → handler.
-  - **33 Declarative Built-In Actions** across 11 reserved namespaces (`system.*`, `auth.*`, `authz.*`, `view.*`, `ssot.*`, `lock.*`, `audit.*`, `history.*`, `sheet.*`, `export.*`, `analytics.*`), including complete whitelist CRUD (`authz.whitelist.list` / `upsert` / `remove`), sanitized device listing (`auth.listDevices`), and AI-Ready Context Bundle export (`export.listBundles` / `export.contextBundle`).
+  - **34 Declarative Built-In Actions** across 11 reserved namespaces (`system.*`, `auth.*`, `authz.*`, `view.*`, `ssot.*`, `lock.*`, `audit.*`, `history.*`, `sheet.*`, `export.*`, `analytics.*`), including complete whitelist CRUD (`authz.whitelist.list` / `upsert` / `remove`), sanitized device listing (`auth.listDevices`), SSOT schema migration (`ssot.migrate`), and AI-Ready Context Bundle export (`export.listBundles` / `export.contextBundle`).
   - **Template Method SSOT Writes** (`coreMutateSsot`), two-stage idempotent Google Sheets sync, strategy-based masked CSV/JSON export, and `scheduler.ts` orchestrating daily/weekly maintenance with downstream `onDailyMaintenance` / `onWeeklyBackup` / `onAlert` hooks.
 - **Zero-Dependency SDUI Admin Web Framework (`admin-web/`)**:
   - Strict 4-layer unidirectional topology (`types.ts` ← `pipeline/` ← `engine/` ← `shell/`), built-in `GasAdapter` / `HttpAdapter` / `MockAdapter`, Cache-First version checks (`notModified`), draft batch commits (`batch.commit`), `--aw-*` Theme CSS tokens, swappable layouts, and build-time opt-in `--pwa` bundling.

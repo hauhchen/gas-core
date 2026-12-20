@@ -18,6 +18,7 @@ export * from './json-engine';
 export * from './ops-service';
 export * from './router';
 export * from './scheduler';
+export * from './schema-migration';
 export * from './sheet-sync';
 export * from './utils';
 export * from './view-service';

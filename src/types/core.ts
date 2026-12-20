@@ -205,6 +205,36 @@ export interface CoreMutateResult {
   projectionWarning?: string;
 }
 
+export interface CoreSchemaMigrationSpec {
+  /** 嚴格對應 `${zone}/${fileName}`（例如 `'data/club-members.json'`），防範跨區誤匹配 */
+  resourceKey: string;
+  /** 最新目標 Schema 版本號（正整數 ≥ 1） */
+  currentVersion: number;
+  /** 選填：自訂版本偵測函式（供純 JSON 陣列檔使用）；預設讀取 plain object 的 `_schemaVersion`（無則視為 0） */
+  detectVersion?: (raw: unknown) => number;
+  /** 逐步升級純函式映射表：key 為來源版本號（例：0 -> 1、1 -> 2），嚴禁就地修改傳入物件 */
+  steps: Readonly<Record<number, (data: unknown) => unknown>>;
+}
+
+export interface CoreSchemaMigrationApplyResult<T = unknown> {
+  data: T;
+  fromVersion: number;
+  toVersion: number;
+  isMigrated: boolean;
+  stepsApplied: number;
+}
+
+export interface CoreSsotMigrateResult {
+  zone: CoreStorageZone;
+  fileName: string;
+  resourceKey: string;
+  fromVersion: number;
+  toVersion: number;
+  isMigrated: boolean;
+  stepsApplied: number;
+  lastUpdated: string | null;
+}
+
 export interface CoreGuestPassRecord {
   passId: string;
   codeHash: string;

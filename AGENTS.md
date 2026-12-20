@@ -9,7 +9,7 @@
 ## 1. 專案定位與模組邊界（獨立核心套件模式）
 
 本倉庫維護獨立核心套件 **`gas-core`**（運行於 **Google Apps Script V8 + Google Drive** 的無頭後端核心與打包工具，套件名無 scope），涵蓋 `src/types/`、`src/base/`、`src/core/`、`src/build/`、`src/standalone.ts` 與 `examples/minimal-app/`。
-下游業務專案為**獨立倉庫**，透過 Git Tag 依賴（`git+https://github.com/hauhchen/gas-core.git#v1.1.0`）安裝 `gas-core`，使用標準 ES Module（`import` / `export`）引入原語，並透過 `gas-core/build`（`esbuild` + `esbuild-gas-plugin`）打包為單一 GAS bundle（`dist/Code.js`）。
+下游業務專案為**獨立倉庫**，透過 Git Tag 依賴（`git+https://github.com/hauhchen/gas-core.git#v1.2.0`）安裝 `gas-core`，使用標準 ES Module（`import` / `export`）引入原語，並透過 `gas-core/build`（`esbuild` + `esbuild-gas-plugin`）打包為單一 GAS bundle（`dist/Code.js`）。
 
 ### 嚴格單向分層依賴拓撲
 

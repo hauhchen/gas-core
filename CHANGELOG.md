@@ -8,6 +8,15 @@
 
 ---
 
+## [1.2.0] - 2026-12-20
+
+### Added
+- 正式匯出前端薄框架子入口 **`gas-core/admin-web`**（ESM `dist/lib/admin-web/index.mjs` ＋ 完整 TypeScript `.d.ts` 型別宣告）與官方 Theme CSS 匯出（`gas-core/admin-web/themes/*`），供下游獨立業務專案直接 `import { mountAdminWebApp, createGasAdapter, createHttpAdapter } from 'gas-core/admin-web'` 使用。
+- 新增跨專案前端建置 CLI **`gas-core-web-build`**（`scripts/build-admin-web.mjs`）：支援下游專案自訂 `--entry` / `--html` / `--outDir` / `--title` 與建置期可選 `--pwa` 注入，並自動從套件內複製 `base.css` / `theme-light.css` / `theme-dark.css`。
+- 新增 `tsconfig.admin-web.build.json` 並整合進 `npm run build:lib`（`prepare` 鉤子自動建置）。
+
+---
+
 ## [1.1.0] - 2026-12-20
 
 ### Added

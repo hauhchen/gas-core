@@ -72,7 +72,24 @@ await esbuild({
   minify: false,
 });
 
-// 3. 呼叫 TypeScript 編譯器輸出完整 .d.ts 型別宣告
+// 2.6. 建置瀏覽器前端薄框架（gas-core/admin-web，不進入 GAS bundle）並複製官方 Theme CSS
+await esbuild({
+  entryPoints: [path.resolve(rootDir, 'admin-web/index.ts')],
+  outfile: path.resolve(rootDir, 'dist/lib/admin-web/index.mjs'),
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'es2020',
+  charset: 'utf8',
+  minify: false,
+});
+const outThemesDir = path.resolve(rootDir, 'dist/lib/admin-web/themes');
+fs.mkdirSync(outThemesDir, { recursive: true });
+for (const cssFile of ['base.css', 'theme-light.css', 'theme-dark.css']) {
+  fs.copyFileSync(path.resolve(rootDir, 'admin-web/themes', cssFile), path.resolve(outThemesDir, cssFile));
+}
+
+// 3. 呼叫 TypeScript 編譯器輸出完整 .d.ts 型別宣告（核心 + admin-web）
 const tscBin = path.resolve(rootDir, 'node_modules/typescript/bin/tsc');
 const tscRes = spawnSync(process.execPath, [tscBin, '-p', 'tsconfig.build.json'], {
   stdio: 'inherit',
@@ -80,5 +97,11 @@ const tscRes = spawnSync(process.execPath, [tscBin, '-p', 'tsconfig.build.json']
 if (tscRes.status !== 0) {
   process.exit(tscRes.status || 1);
 }
+const tscWebRes = spawnSync(process.execPath, [tscBin, '-p', 'tsconfig.admin-web.build.json'], {
+  stdio: 'inherit',
+});
+if (tscWebRes.status !== 0) {
+  process.exit(tscWebRes.status || 1);
+}
 
-console.log('✅ [build:lib] 已成功產出 ESM 套件 (dist/lib/*.mjs) 與完整 TypeScript 型別宣告 (.d.ts)！');
+console.log('✅ [build:lib] 已成功產出 ESM 套件 (dist/lib/*.mjs + admin-web) 與完整 TypeScript 型別宣告 (.d.ts)！');

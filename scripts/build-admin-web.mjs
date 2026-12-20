@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
 
 const rawArgs = process.argv.slice(2);
@@ -15,10 +16,13 @@ const optMap = rawArgs.reduce((acc, arg) => {
   return acc;
 }, {});
 
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const pkgRoot = path.resolve(scriptDir, '..');
 const rootDir = process.cwd();
 const entryPath = path.resolve(rootDir, optMap.entry || 'examples/admin-web-demo/main.ts');
 const htmlPath = path.resolve(rootDir, optMap.html || 'examples/admin-web-demo/index.html');
 const outDir = path.resolve(rootDir, optMap.outDir || 'dist/admin-web');
+const appTitle = optMap.title || 'gas-core Admin Web';
 
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
@@ -33,8 +37,11 @@ await esbuild({
   minify: false,
 });
 
+const builtThemesDir = path.resolve(pkgRoot, 'dist/lib/admin-web/themes');
+const srcThemesDir = path.resolve(pkgRoot, 'admin-web/themes');
+const themesDir = fs.existsSync(builtThemesDir) ? builtThemesDir : srcThemesDir;
 for (const cssFile of ['base.css', 'theme-light.css', 'theme-dark.css']) {
-  fs.copyFileSync(path.resolve(rootDir, 'admin-web/themes', cssFile), path.resolve(outDir, cssFile));
+  fs.copyFileSync(path.resolve(themesDir, cssFile), path.resolve(outDir, cssFile));
 }
 
 let html = fs.readFileSync(htmlPath, 'utf8');
@@ -47,8 +54,8 @@ if (enablePwa) {
     .slice(0, 10);
 
   const manifest = {
-    name: 'gas-core Admin Web',
-    short_name: 'AdminWeb',
+    name: appTitle,
+    short_name: appTitle.slice(0, 12),
     start_url: './',
     scope: './',
     display: 'standalone',

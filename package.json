@@ -1,6 +1,6 @@
 {
   "name": "gas-core",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "MIT",
   "author": "Will Chen",
   "description": "AI-First, zero-runtime-dependency ESM headless backend core, governance engine & SDUI Admin Web Framework for Google Apps Script (TypeScript) + Google Drive",
@@ -33,16 +33,23 @@
     "./testing": {
       "types": "./dist/lib/testing/index.d.ts",
       "import": "./dist/lib/testing/index.mjs"
-    }
+    },
+    "./admin-web": {
+      "types": "./dist/lib/admin-web/index.d.ts",
+      "import": "./dist/lib/admin-web/index.mjs"
+    },
+    "./admin-web/themes/*": "./dist/lib/admin-web/themes/*"
   },
   "bin": {
     "gas-core-build": "./dist/lib/build/cli.mjs",
+    "gas-core-web-build": "./scripts/build-admin-web.mjs",
     "gas-core-decrypt": "./scripts/decrypt-backup.js",
     "gas-core-demo": "./scripts/local-demo-server.js"
   },
   "files": [
     "dist/lib",
     "demo",
+    "scripts/build-admin-web.mjs",
     "scripts/decrypt-backup.js",
     "scripts/local-demo-server.js",
     "README.md",

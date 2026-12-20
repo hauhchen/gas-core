@@ -11,7 +11,7 @@
 ## 繁體中文
 
 ### 專案現況
-- **最新版本 `v1.1.0`**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（21 支純原語模組 ＋ 桶檔 `index.ts`）、Tier 2 `src/core/`（15 支治理模組 ＋ 桶檔 `index.ts`，31 個宣告式內建 Action、`Zero-GAS-IO-in-Core`）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、`src/testing/`（可匯出測試夾具 `gas-core/testing` 含故障注入）、零依賴 TypeScript SDUI 管理後台薄框架（[admin-web/](admin-web/) ＋ 整合示範入口 [demo/](demo/) ＋ `npm run build:demo` / `npm run ops:demo`）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 與 [examples/admin-web-demo/](examples/admin-web-demo/) 範例、零依賴實機 E2E 煙霧測試（`npm run test:e2e`），以及 **24 支測試檔、77 個 Vitest 測試案例**全數通過 7 階段 `npm run check` 驗證。
+- **最新版本 `v1.2.0`**：`src/types/`（`GasAppError` 與嚴格型別契約）、Tier 1 `src/base/`（21 支純原語模組 ＋ 桶檔 `index.ts`）、Tier 2 `src/core/`（15 支治理模組 ＋ 桶檔 `index.ts`，31 個宣告式內建 Action、`Zero-GAS-IO-in-Core`）、`src/build/`（內建 `esbuild` + `esbuild-gas-plugin` 打包器、GAS 5 大入口驗證與 `gas-core-build` CLI）、`src/testing/`（可匯出測試夾具 `gas-core/testing` 含故障注入）、可匯出零依賴 TypeScript SDUI 管理後台薄框架（[admin-web/](admin-web/)、`gas-core/admin-web` 與 `gas-core-web-build` CLI ＋ 整合示範入口 [demo/](demo/) ＋ `npm run build:demo` / `npm run ops:demo`）、完整 ESM `exports`/`bin`/`prepare` 套件封裝、[examples/minimal-app/](examples/minimal-app/) 與 [examples/admin-web-demo/](examples/admin-web-demo/) 範例、零依賴實機 E2E 煙霧測試（`npm run test:e2e`），以及 **24 支測試檔、77 個 Vitest 測試案例**全數通過 7 階段 `npm run check` 驗證。
 
 ### 核心架構與特色
 
@@ -45,7 +45,7 @@
 ```json
 {
   "dependencies": {
-    "gas-core": "git+https://github.com/hauhchen/gas-core.git#v1.1.0"
+    "gas-core": "git+https://github.com/hauhchen/gas-core.git#v1.2.0"
   }
 }
 ```
@@ -87,7 +87,7 @@ exposeGasEntrypoints(app);
 ## English
 
 ### Project Status
-- **Latest Release `v1.1.0`**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (21 pure primitive modules + barrel `index.ts`), Tier 2 `src/core/` (15 governance modules + barrel `index.ts`, 31 declarative actions, `Zero-GAS-IO-in-Core`), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), `src/testing/` (`gas-core/testing` exportable GAS mock with fault injection), zero-dependency TypeScript SDUI Admin Web Framework (`admin-web/` + integrated `demo/` + `npm run ops:demo`), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` & `examples/admin-web-demo/` starters, zero-dependency live E2E smoke test (`npm run test:e2e`), and **77 Vitest tests (24 suites)** verified via the 7-stage `npm run check` gate.
+- **Latest Release `v1.2.0`**: `src/types/` (`GasAppError` & strict contracts), Tier 1 `src/base/` (21 pure primitive modules + barrel `index.ts`), Tier 2 `src/core/` (15 governance modules + barrel `index.ts`, 31 declarative actions, `Zero-GAS-IO-in-Core`), `src/build/` (`esbuild` + `esbuild-gas-plugin` bundler, GAS 5-entrypoint verifier & `gas-core-build` CLI), `src/testing/` (`gas-core/testing` exportable GAS mock with fault injection), exportable zero-dependency TypeScript SDUI Admin Web Framework (`gas-core/admin-web` + `gas-core-web-build` CLI + integrated `demo/` + `npm run ops:demo`), full ESM `exports`/`bin`/`prepare` packaging, `examples/minimal-app/` & `examples/admin-web-demo/` starters, zero-dependency live E2E smoke test (`npm run test:e2e`), and **77 Vitest tests (24 suites)** verified via the 7-stage `npm run check` gate.
 
 ### Core Architecture & Highlights
 

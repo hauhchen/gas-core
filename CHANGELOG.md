@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Added
+- 新增 **輕量單一實體 Schema 來源（80/20 Single Schema Source）**（`src/core/entity-schema.ts` 與 `admin-web/pipeline/schema-adapter.ts`）：
+  - 下游可宣告單一 `CoreEntitySchema`（欄位型別、Enum 字典、必填／長度／數值區間／正則、預設脫敏等級與商業規則），透過純函式轉換器同步驅動三端：
+    1. 後端基礎驗證：`coreCheckRecordBySchema`（不拋錯狀態物件）與 `coreAssertRecordBySchema`（失敗拋 `ERR_CORE_INVALID_REQUEST`）。
+    2. AI 語境包零重複建構：`coreBuildContextFieldsFromSchema` 與 `coreBuildContextBundleSpecFromSchema`（單向收緊脫敏、嚴禁放寬）。
+    3. `admin-web` SDUI 欄位與字典轉換：`buildFieldSpecsFromSchema` 與 `buildDictionariesFromSchema`（結構相容、零 `src/core/` 耦合、自動映射 `enum` → `select` + `options`）。
 - 新增 **SSOT Schema 版本與惰性遷移引擎**（`src/core/schema-migration.ts`、`coreCreateMigrationRegistry`、`coreResolveSchemaVersion`、`coreMigrateSsotData`、`coreNormalizeWritePayloadVersion`、`coreMigrateSsotFile` 與錯誤碼 `ERR_CORE_SCHEMA_VERSION_UNSUPPORTED`）：
   - 透過 `createGasApp({ migrations })` 宣告 `CoreSchemaMigrationSpec`：讀取期（`coreReadSsot`、`ssot.readBundle`、`view.public`、`view.member`）於記憶體內執行不可變惰性升級（零額外 Drive 寫入）；寫入期（`ssot.mutate`）自動標記 `_schemaVersion` 並支援純陣列檔自訂 `detectVersion`；`history.restore` 還原舊版歷史快照時自動升級至最新版；讀寫高於程式支援之未來版本一律 Fail-Closed 拒絕。
   - 新增內建 Action **`ssot.migrate`**（`minRole: 'ADMIN'`、`isWriteAction: true`，內建核心 Action 總數由 33 個擴充至 34 個），受唯讀模式、90s 編輯鎖、樂觀鎖、寫前快照與 `SSOT_MIGRATE` WAL 稽核保護，且對已是最新版檔案維持冪等免寫。

@@ -1,6 +1,6 @@
 # 03B — Tier 2 核心治理引擎設計邏輯與架構（`src/core/` Design）
 
-> **文件角色（設計與 DAG SSOT）**：本檔專責記錄 `src/core/` 的架構鐵則、18 支核心模組無環 DAG 與關鍵安全設計動機；公開介面簽章、6 步 Middleware 詳表與 `CoreLifecycleHooks` 契約請查 [03-core-governance.md](./03-core-governance.md)。
+> **文件角色（設計與 DAG SSOT）**：本檔專責記錄 `src/core/` 的架構鐵則、19 支核心模組無環 DAG 與關鍵安全設計動機；公開介面簽章、6 步 Middleware 詳表與 `CoreLifecycleHooks` 契約請查 [03-core-governance.md](./03-core-governance.md)。
 
 ---
 
@@ -16,12 +16,12 @@
 
 ---
 
-## 2. 嚴格無環依賴拓撲（19 支模組檔：18 支治理模組 ＋ `index.ts`，單檔目標 ≤ 350 / 警戒 420 行）
+## 2. 嚴格無環依賴拓撲（20 支模組檔：19 支治理模組 ＋ `index.ts`，單檔目標 ≤ 350 / 警戒 420 行）
 
 ```text
 第 0 層：src/types/{error,base,core,app}.ts ＋ src/base/*
           ▲
-第 1 層：config.ts   utils.ts（純函式）   schema-migration.ts（純函式遷移）   context-bundle-renderers.ts（純函式渲染）
+第 1 層：config.ts  utils.ts  schema-migration.ts  entity-schema.ts  context-bundle-renderers.ts（皆純函式零 I/O）
           ▲              ▲                        ▲                                  ▲
 第 2 層：authz.ts（5 級 RBAC、白名單完整 CRUD、最後 OWNER 保護）                         │
           ▲                                       │                                  │

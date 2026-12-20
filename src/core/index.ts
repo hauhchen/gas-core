@@ -13,6 +13,7 @@ export * from './authz';
 export * from './built-in-actions';
 export * from './config';
 export * from './context-bundle';
+export * from './entity-schema';
 export * from './export';
 export * from './json-engine';
 export * from './ops-service';

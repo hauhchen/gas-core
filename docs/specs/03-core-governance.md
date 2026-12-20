@@ -72,6 +72,7 @@ export interface CoreActionDefinition<TPayload = Record<string, unknown>, TResul
 | `coreMutateSsot(ctx, opts, hooks?)` | `src/core/json-engine.ts` | **Template Method 標準寫入交易**：① 唯讀與熔斷 → ② 90s 編輯鎖 → ③ `hooks.onBeforeValidate` → ④ 樂觀鎖與寫前快照 → ⑤ 稽核日誌 → ⑥ Best-Effort `hooks.onAfterWrite`。 |
 | `coreSoftDeleteFile` / `coreMigrateSsotFile` | `src/core/json-engine.ts` | 整檔軟刪除搬移至 `_vault/_trash/`（保留 30 天）；`coreMigrateSsotFile`（`ssot.migrate`）手動落盤升級舊版 Schema 檔案並維持冪等免寫。 |
 | `coreCreateMigrationRegistry` / `coreMigrateSsotData` / `coreNormalizeWritePayloadVersion` | `src/core/schema-migration.ts` | 純函式 Schema 遷移註冊表與記憶體內惰性升級引擎（支援 `_schemaVersion` 與自訂 `detectVersion`、高版本 Fail-Closed 拋出 `ERR_CORE_SCHEMA_VERSION_UNSUPPORTED`）。 |
+| `coreCheckRecordBySchema` / `coreAssertRecordBySchema` / `coreBuildContextBundleSpecFromSchema` | `src/core/entity-schema.ts` | 輕量單一實體 Schema 基礎驗證（80% 單欄位型別／Enum／區間／正則）與 AI Context Bundle 零重複轉換器（單向收緊脫敏、零 GAS I/O）。 |
 | `corePreviewSheetSync` / `coreCommitSheetSync` | `src/core/sheet-sync.ts` | 試算表兩段式預覽與寫入（搭配 `_vault/_sheet-idempotency-ledger.json` 冪等帳本）。 |
 | `coreExportRecords` | `src/core/export.ts` | 透過 **`CORE_EXPORT_STRATEGIES`**（`csv` / `json`）執行脫敏與格式化匯出。 |
 | `coreListContextBundles` / `coreExportContextBundle` / `coreEstimateContextTokens` | `src/core/context-bundle.ts` / `src/core/context-bundle-renderers.ts` | AI-Ready Context Bundle（白名單投影、4 種不可放寬脫敏、`CORE_CONTEXT_BUNDLE_RENDERERS` `ai-md`/`ai-json` 策略渲染、無狀態確定性分塊、WAL `EXPORT_CONTEXT_BUNDLE` 稽核）。 |

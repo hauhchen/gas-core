@@ -9,4 +9,5 @@ export * from './batch-commit';
 export * from './error-handler';
 export * from './normalizer';
 export * from './permission';
+export * from './schema-adapter';
 export * from './state-store';

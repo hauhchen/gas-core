@@ -5,7 +5,7 @@
 
 ## 目錄職責與單向依賴（檔名一律純小寫 `kebab-case`，頂部必含 4 欄標頭）
 - `types.ts`（第 0 層）：前端共用型別契約，零內部依賴。
-- `pipeline/`（第 1 層）：純 TypeScript 資料處理管線（`normalizer.ts`、`error-handler.ts`、`state-store.ts`、`permission.ts`、`batch-commit.ts`）；僅依賴 `types.ts`，**嚴禁操作 DOM（`document`/`window`/`HTMLElement`）與直接 I/O**。
+- `pipeline/`（第 1 層）：純 TypeScript 資料處理管線（`normalizer.ts`、`error-handler.ts`、`state-store.ts`、`permission.ts`、`batch-commit.ts`、`schema-adapter.ts`）；僅依賴 `types.ts`，**嚴禁操作 DOM（`document`/`window`/`HTMLElement`）與直接 I/O**。
 - `engine/`（第 2 層）：SDUI 渲染引擎（`page-renderer.ts`）、`field-renderers.ts` 與基本元件（`search-bar.ts`、`data-table.ts`、`dynamic-form.ts`、`action-bar.ts`、`dialog.ts`）；統一採 `renderXxx(container, props) => ComponentHandle` 簽章，**嚴禁直接讀寫 `StateStore` 或引入 `shell/`**。
 - `shell/`（第 3 層）：Hash 路由（`router.ts`）、Auth/2FA、LayoutRegistry（`layouts/`）與 ApiClient（`api/`：`gas-adapter.ts` / `http-adapter.ts` / `mock-adapter.ts`）；為唯一接觸瀏覽器全域與外部通訊的邊界。
 - `themes/`：`base.css` 定義骨架並一律使用 `var(--aw-*)`（**禁硬寫 `#hex` / `rgb()` 色票**）；`theme-*.css` **僅允許 `--aw-*` 變數覆寫**（禁排版規則）。

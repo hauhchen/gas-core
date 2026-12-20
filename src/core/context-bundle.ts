@@ -8,6 +8,7 @@
 import { baseAppendAuditLog } from '../base/audit-buffer';
 import { baseHashSha256Hex } from '../base/crypto';
 import { baseMaskSensitiveString } from '../base/json-utils';
+import type { CoreRequestContext } from '../types/core';
 import type {
   CoreContextBundleFormat,
   CoreContextBundleRequest,
@@ -17,8 +18,7 @@ import type {
   CoreContextFieldDef,
   CoreContextFieldRedaction,
   CoreRedactionMode,
-  CoreRequestContext,
-} from '../types/core';
+} from '../types/schema';
 import { GasAppError } from '../types/error';
 import { coreAssertMinRole } from './authz';
 import { CORE_DEFAULTS, CORE_ERRORS, CORE_ROLE_LEVELS } from './config';

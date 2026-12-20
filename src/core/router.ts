@@ -18,7 +18,6 @@ import type {
   CoreActionDefinition,
   CoreApiRequest,
   CoreApiResponse,
-  CoreContextBundleSpec,
   CoreHttpMethod,
   CoreLifecycleHooks,
   CoreMiddleware,
@@ -26,6 +25,7 @@ import type {
   CoreRequestContext,
   CoreSchemaMigrationSpec,
 } from '../types/core';
+import type { CoreContextBundleSpec } from '../types/schema';
 import { GasAppError } from '../types/error';
 import { coreIncrementSiteMetric } from './analytics';
 import { coreAssertMinRole, coreResolveUserRoleAndStatus } from './authz';

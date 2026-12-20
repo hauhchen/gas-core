@@ -10,13 +10,13 @@ import type {
   CoreActionDefinition,
   CoreApiRequest,
   CoreApiResponse,
-  CoreContextBundleSpec,
   CoreInitSystemResult,
   CoreLifecycleHooks,
   CoreMiddleware,
   CoreSchemaMigrationSpec,
   CoreWeeklyBackupJobResult,
 } from './core';
+import type { CoreContextBundleSpec } from './schema';
 
 export interface GasAppConfig {
   actions?: Record<string, CoreActionDefinition>;

@@ -119,6 +119,32 @@ export interface FieldSpec {
   visibleWhen?: (values: Record<string, unknown>) => boolean;
 }
 
+export interface EntitySchemaFieldInput {
+  key: string;
+  label: string;
+  type: 'string' | 'number' | 'boolean' | 'date' | 'string[]' | 'enum' | string;
+  description?: string;
+  required?: boolean;
+  readOnly?: boolean;
+  searchable?: boolean;
+  sortable?: boolean;
+  enumMeanings?: Record<string, string>;
+  uiType?: string;
+}
+
+export interface EntitySchemaInput {
+  entityId: string;
+  title?: string;
+  fields: ReadonlyArray<EntitySchemaFieldInput>;
+}
+
+export interface SchemaFieldBuildOptions {
+  includeFields?: ReadonlyArray<string>;
+  excludeFields?: ReadonlyArray<string>;
+  order?: ReadonlyArray<string>;
+  overrides?: Readonly<Record<string, Partial<Omit<FieldSpec, 'key'>>>>;
+}
+
 export interface ActionSpec {
   id: string;
   label: string;

@@ -9,3 +9,4 @@ export * from './app';
 export * from './base';
 export * from './core';
 export * from './error';
+export * from './schema';

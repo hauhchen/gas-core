@@ -17,14 +17,13 @@ import type {
   CoreAccountStatus,
   CoreActionDefinition,
   CoreBundleReadItem,
-  CoreContextBundleFormat,
-  CoreContextBundleSpec,
   CoreExportFormat,
   CoreLifecycleHooks,
   CoreSchemaMigrationSpec,
   CoreStorageZone,
   CoreUserRole,
 } from '../types/core';
+import type { CoreContextBundleFormat, CoreContextBundleSpec } from '../types/schema';
 import { coreGetAnalyticsSummary, coreIncrementSiteMetric } from './analytics';
 import { coreListAuditLogs, coreListHistorySnapshots, coreRestoreHistorySnapshot } from './audit-history';
 import {

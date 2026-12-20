@@ -11,7 +11,7 @@ import type {
   CoreContextBundleSpec,
   CoreContextFieldDef,
   CoreRedactionMode,
-} from '../types/core';
+} from '../types/schema';
 
 export interface CorePreparedContextBundlePayload {
   spec: CoreContextBundleSpec;

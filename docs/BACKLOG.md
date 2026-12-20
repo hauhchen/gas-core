@@ -17,9 +17,8 @@ _目前無待辦項目。_
 #### 第一批（規劃中 — 高槓桿地基、零執行期膨脹）
 - [x] **1A. Schema 版本與惰性遷移機制（Schema Migration）**
   - **狀態**：已實作於 `src/core/schema-migration.ts` 與 `ssot.migrate`（含記憶體內惰性遷移、寫入版本標記、高版本 Fail-Closed、歷史快照還原自動升級與冪等落盤升級）。
-- [ ] **1B. 輕量單一實體 Schema 來源（80/20 Single Schema Source）**
-  - **目標**：讓下游只需維護一份精簡實體規格（欄位型別、Enum 字典、必填／長度、預設脫敏規則、語意與商業規則），即可透過純轉換函式同步驅動：① 後端 80% 基礎欄位驗證、② AI-Ready Context Bundle 欄位字典、③ `admin-web/` SDUI 基礎欄位規格。
-  - **克制邊界**：僅涵蓋單欄位與結構驗證；複雜跨欄位商業規則維持由下游純 TypeScript 寫於 `onBeforeValidate`，避免長出難以除錯的巨型 DSL。
+- [x] **1B. 輕量單一實體 Schema 來源（80/20 Single Schema Source）**
+  - **狀態**：已實作於 `src/core/entity-schema.ts`（`coreCheckRecordBySchema`、`coreAssertRecordBySchema`、`coreBuildContextFieldsFromSchema`、`coreBuildContextBundleSpecFromSchema`）與 `admin-web/pipeline/schema-adapter.ts`（`buildFieldSpecsFromSchema`、`buildDictionariesFromSchema`）。
 
 #### 第二批（中期 — 視下游實戰痛點逐步落地）
 - [ ] **2A. 本機離線／連線 AI Context 橋接工具（Node CLI ／ 選配唯讀 MCP）**
